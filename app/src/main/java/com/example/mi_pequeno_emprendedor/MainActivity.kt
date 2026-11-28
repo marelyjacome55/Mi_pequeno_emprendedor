@@ -20,6 +20,9 @@ import com.example.mi_pequeno_emprendedor.data.auth.AuthRepository
 import com.example.mi_pequeno_emprendedor.feature.chat.presentation.screens.ChatConversacionScreen
 import com.example.mi_pequeno_emprendedor.feature.chat.presentation.screens.ColaboracionesScreen
 import com.example.mi_pequeno_emprendedor.feature.configuracion.presentation.screens.*
+import com.example.mi_pequeno_emprendedor.feature.beluguia.presentation.components.BeluguiaFloatingButton
+import com.example.mi_pequeno_emprendedor.feature.beluguia.presentation.screens.BeluguiaScreen
+import com.example.mi_pequeno_emprendedor.feature.estadisticas.presentation.screens.EstadisticasScreen
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
 import com.example.mi_pequeno_emprendedor.ui.inicio.InicioScreen
 import com.example.mi_pequeno_emprendedor.ui.login.LoginScreen
@@ -64,6 +67,10 @@ class MainActivity : ComponentActivity() {
                 }
 
                 var mostrandoVenta by remember {
+                    mutableStateOf(false)
+                }
+
+                var mostrandoBeluguia by remember {
                     mutableStateOf(false)
                 }
 
@@ -131,6 +138,7 @@ class MainActivity : ComponentActivity() {
                                     pantallaActual = "app"
                                     seccionActual = "Inicio"
                                     mostrandoVenta = false
+                                    mostrandoBeluguia = false
                                 },
 
                                 onRegistrarse = {
@@ -150,9 +158,14 @@ class MainActivity : ComponentActivity() {
                                     pantallaActual = "app"
                                     seccionActual = "Inicio"
                                     mostrandoVenta = false
+                                    mostrandoBeluguia = false
                                 }
                             )
                         }
+
+                        // =====================================
+                        // APLICACIÓN PRINCIPAL
+                        // =====================================
 
                         // =====================================
                         // APLICACIÓN PRINCIPAL
@@ -163,341 +176,339 @@ class MainActivity : ComponentActivity() {
                             val chatActual = chatSeleccionado
                             val opcionActual = opcionConfiguracion
 
-                            when {
+                            // AQUÍ EMPIEZA EL BOX QUE APILA LAS CAPAS
+                            Box(modifier = Modifier.fillMaxSize()) {
 
-                                // =====================================
-                                // CALCULADORA DE VENTAS
-                                // =====================================
+                                // CAPA 1 (FONDO): Todas las pantallas normales de la app
+                                when {
 
-                                mostrandoVenta -> {
+                                    // =====================================
+                                    // CALCULADORA DE VENTAS
+                                    // =====================================
 
-                                    VentaScreen(
-                                        onCerrar = {
-                                            mostrandoVenta = false
-                                        }
-                                    )
-                                }
+                                    mostrandoVenta -> {
 
-                                // =====================================
-                                // CONVERSACIÓN
-                                // =====================================
-
-                                chatActual != null -> {
-
-                                    ChatConversacionScreen(
-                                        chatId = chatActual.first,
-                                        nombreChat = chatActual.second,
-
-                                        alVolver = {
-                                            chatSeleccionado = null
-                                        },
-
-                                        alSalirGrupo = {
-                                            chatSeleccionado = null
-                                        },
-
-                                        fijado = chatActual.first in chatsFijados,
-
-                                        alCambiarAnclaje = { nuevoEstado ->
-
-                                            chatsFijados =
-                                                if (nuevoEstado) {
-                                                    chatsFijados + chatActual.first
-                                                } else {
-                                                    chatsFijados - chatActual.first
-                                                }
-                                        }
-                                    )
-                                }
-
-                                // =====================================
-                                // PANTALLAS SECUNDARIAS DE CONFIGURACIÓN
-                                // =====================================
-
-                                opcionActual != null -> {
-
-                                    when (opcionActual) {
-
-                                        "Datos personales" -> {
-
-                                            DatosPersonalesScreen(
-                                                alVolver = {
-                                                    opcionConfiguracion = null
-                                                },
-                                                alCambiarSeccion = { seccion ->
-                                                    opcionConfiguracion = null
-                                                    seccionActual = seccion
-                                                }
-                                            )
-                                        }
-
-                                        "Información del negocio" -> {
-
-                                            InformacionNegocioScreen(
-                                                alVolver = {
-                                                    opcionConfiguracion = null
-                                                },
-                                                alCambiarSeccion = { seccion ->
-                                                    opcionConfiguracion = null
-                                                    seccionActual = seccion
-                                                }
-                                            )
-                                        }
-
-                                        "Seguridad" -> {
-
-                                            SeguridadScreen(
-                                                alVolver = {
-                                                    opcionConfiguracion = null
-                                                },
-                                                alCambiarSeccion = { seccion ->
-                                                    opcionConfiguracion = null
-                                                    seccionActual = seccion
-                                                }
-                                            )
-                                        }
-
-                                        "Notificaciones" -> {
-
-                                            NotificacionesScreen(
-                                                alVolver = {
-                                                    opcionConfiguracion = null
-                                                },
-                                                alCambiarSeccion = { seccion ->
-                                                    opcionConfiguracion = null
-                                                    seccionActual = seccion
-                                                }
-                                            )
-                                        }
-
-                                        "Ayuda y soporte" -> {
-
-                                            AyudaSoporteScreen(
-                                                alVolver = {
-                                                    opcionConfiguracion = null
-                                                }
-                                            )
-                                        }
-
-                                        "Términos y privacidad" -> {
-
-                                            TerminosPrivacidadScreen(
-                                                alVolver = {
-                                                    opcionConfiguracion = null
-                                                }
-                                            )
-                                        }
-
-                                        else -> {
-
-                                            PantallaOpcionConfiguracion(
-                                                titulo = opcionActual,
-                                                alVolver = {
-                                                    opcionConfiguracion = null
-                                                }
-                                            )
-                                        }
+                                        VentaScreen(
+                                            onCerrar = {
+                                                mostrandoVenta = false
+                                            }
+                                        )
                                     }
-                                }
 
-                                // =====================================
-                                // SECCIONES PRINCIPALES
-                                // =====================================
+                                    // =====================================
+                                    // PANTALLA DE BELU-GUIA
+                                    // =====================================
 
-                                else -> {
+                                    mostrandoBeluguia -> {
 
-                                    when (seccionActual) {
+                                        BeluguiaScreen(
+                                            onNavigateBack = {
+                                                mostrandoBeluguia = false
+                                            }
+                                        )
+                                    }
 
-                                        "Configuracion", "Perfil" -> {
+                                    // =====================================
+                                    // CONVERSACIÓN
+                                    // =====================================
 
-                                            ConfiguracionScreen(
-                                                alCambiarSeccion = { seccion ->
-                                                    seccionActual = seccion
-                                                },
+                                    chatActual != null -> {
 
-                                                alAbrirOpcion = { opcion ->
+                                        ChatConversacionScreen(
+                                            chatId = chatActual.first,
+                                            nombreChat = chatActual.second,
 
-                                                    if (opcion == "Cerrar sesión confirmada") {
+                                            alVolver = {
+                                                chatSeleccionado = null
+                                            },
 
-                                                        scope.launch {
-                                                            try {
-                                                                repositorioAuth.cerrarSesion()
+                                            alSalirGrupo = {
+                                                chatSeleccionado = null
+                                            },
 
-                                                                chatSeleccionado = null
-                                                                opcionConfiguracion = null
-                                                                mostrandoVenta = false
-                                                                seccionActual = "Inicio"
+                                            fijado = chatActual.first in chatsFijados,
 
-                                                                pantallaActual = "login"
+                                            alCambiarAnclaje = { nuevoEstado ->
 
-                                                            } catch (e: Exception) {
-                                                                // Si falla el cierre de sesión,
-                                                                // permanecemos en la aplicación.
-                                                            }
-                                                        }
-
+                                                chatsFijados =
+                                                    if (nuevoEstado) {
+                                                        chatsFijados + chatActual.first
                                                     } else {
-                                                        opcionConfiguracion = opcion
+                                                        chatsFijados - chatActual.first
                                                     }
-                                                }
-                                            )
-                                        }
+                                            }
+                                        )
+                                    }
 
-                                        "Colaboraciones" -> {
+                                    // =====================================
+                                    // PANTALLAS SECUNDARIAS DE CONFIGURACIÓN
+                                    // =====================================
 
-                                            ColaboracionesScreen(
+                                    opcionActual != null -> {
 
-                                                alAbrirChat = { id, nombre ->
-                                                    chatSeleccionado = id to nombre
-                                                },
+                                        when (opcionActual) {
 
-                                                chatsFijadosIniciales = chatsFijados,
+                                            "Datos personales" -> {
 
-                                                alCambiarAnclaje = { id, fijado ->
+                                                DatosPersonalesScreen(
+                                                    alVolver = {
+                                                        opcionConfiguracion = null
+                                                    },
+                                                    alCambiarSeccion = { seccion ->
+                                                        opcionConfiguracion = null
+                                                        seccionActual = seccion
+                                                    }
+                                                )
+                                            }
 
-                                                    chatsFijados =
-                                                        if (fijado) {
-                                                            chatsFijados + id
-                                                        } else {
-                                                            chatsFijados - id
-                                                        }
-                                                },
+                                            "Información del negocio" -> {
 
-                                                alCambiarSeccion = { seccion ->
-                                                    seccionActual = seccion
-                                                }
-                                            )
-                                        }
+                                                InformacionNegocioScreen(
+                                                    alVolver = {
+                                                        opcionConfiguracion = null
+                                                    },
+                                                    alCambiarSeccion = { seccion ->
+                                                        opcionConfiguracion = null
+                                                        seccionActual = seccion
+                                                    }
+                                                )
+                                            }
 
-                                        "Inicio" -> {
+                                            "Seguridad" -> {
 
-                                            InicioScreen(
-                                                alRealizarVenta = {
-                                                    mostrandoVenta = true
-                                                },
-                                                alCambiarSeccion = { seccion ->
-                                                    seccionActual = seccion
-                                                }
-                                            )
-                                        }
+                                                SeguridadScreen(
+                                                    alVolver = {
+                                                        opcionConfiguracion = null
+                                                    },
+                                                    alCambiarSeccion = { seccion ->
+                                                        opcionConfiguracion = null
+                                                        seccionActual = seccion
+                                                    }
+                                                )
+                                            }
 
-                                        "Estadísticas" -> {
+                                            "Notificaciones" -> {
 
-                                            PantallaProvisional(
-                                                titulo = "Estadísticas avanzadas",
-                                                seccion = "Estadísticas",
-                                                alCambiarSeccion = { seccion ->
-                                                    seccionActual = seccion
-                                                }
-                                            )
-                                        }
+                                                NotificacionesScreen(
+                                                    alVolver = {
+                                                        opcionConfiguracion = null
+                                                    },
+                                                    alCambiarSeccion = { seccion ->
+                                                        opcionConfiguracion = null
+                                                        seccionActual = seccion
+                                                    }
+                                                )
+                                            }
 
-                                        else -> {
+                                            "Ayuda y soporte" -> {
 
-                                            ConfiguracionScreen(
-                                                alCambiarSeccion = { seccion ->
-                                                    seccionActual = seccion
-                                                }
-                                            )
+                                                AyudaSoporteScreen(
+                                                    alVolver = {
+                                                        opcionConfiguracion = null
+                                                    }
+                                                )
+                                            }
+
+                                            "Términos y privacidad" -> {
+
+                                                TerminosPrivacidadScreen(
+                                                    alVolver = {
+                                                        opcionConfiguracion = null
+                                                    }
+                                                )
+                                            }
+
+                                            else -> {
+
+                                                PantallaOpcionConfiguracion(
+                                                    titulo = opcionActual,
+                                                    alVolver = {
+                                                        opcionConfiguracion = null
+                                                    }
+                                                )
+                                            }
                                         }
                                     }
+
+                                    // =====================================
+                                    // SECCIONES PRINCIPALES
+                                    // =====================================
+
+                                    else -> {
+
+                                        when (seccionActual) {
+
+                                            "Configuracion", "Perfil" -> {
+
+                                                ConfiguracionScreen(
+                                                    alCambiarSeccion = { seccion ->
+                                                        seccionActual = seccion
+                                                    },
+
+                                                    alAbrirOpcion = { opcion ->
+
+                                                        if (opcion == "Cerrar sesión confirmada") {
+
+                                                            scope.launch {
+                                                                try {
+                                                                    repositorioAuth.cerrarSesion()
+
+                                                                    chatSeleccionado = null
+                                                                    opcionConfiguracion = null
+                                                                    mostrandoVenta = false
+                                                                    mostrandoBeluguia = false
+                                                                    seccionActual = "Inicio"
+
+                                                                    pantallaActual = "login"
+
+                                                                } catch (e: Exception) {
+                                                                    // Si falla el cierre de sesión,
+                                                                    // permanecemos en la aplicación.
+                                                                }
+                                                            }
+
+                                                        } else {
+                                                            opcionConfiguracion = opcion
+                                                        }
+                                                    }
+                                                )
+                                            }
+
+                                            "Colaboraciones" -> {
+
+                                                ColaboracionesScreen(
+
+                                                    alAbrirChat = { id, nombre ->
+                                                        chatSeleccionado = id to nombre
+                                                    },
+
+                                                    chatsFijadosIniciales = chatsFijados,
+
+                                                    alCambiarAnclaje = { id, fijado ->
+
+                                                        chatsFijados =
+                                                            if (fijado) {
+                                                                chatsFijados + id
+                                                            } else {
+                                                                chatsFijados - id
+                                                            }
+                                                    },
+
+                                                    alCambiarSeccion = { seccion ->
+                                                        seccionActual = seccion
+                                                    }
+                                                )
+                                            }
+
+                                            "Inicio" -> {
+
+                                                InicioScreen(
+                                                    alRealizarVenta = {
+                                                        mostrandoVenta = true
+                                                    },
+                                                    alCambiarSeccion = { seccion ->
+                                                        seccionActual = seccion
+                                                    }
+                                                )
+                                            }
+
+                                            "Estadísticas" -> {
+
+                                                EstadisticasScreen(
+                                                    alCambiarSeccion = { seccion ->
+                                                        seccionActual = seccion
+                                                    }
+                                                )
+                                            }
+
+                                            else -> {
+
+                                                ConfiguracionScreen(
+                                                    alCambiarSeccion = { seccion ->
+                                                        seccionActual = seccion
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+                                } // <--- AQUÍ TERMINA EL WHEN DE LA CAPA 1
+
+                                // CAPA 2 (ENCIMA): El botón flotante de Belu-guIA
+                                // Solo se dibuja si estamos en las pestañas principales
+                                val enVistaPrincipal = !mostrandoVenta &&
+                                        !mostrandoBeluguia &&
+                                        chatActual == null &&
+                                        opcionActual == null
+
+                                if (enVistaPrincipal) {
+                                    BeluguiaFloatingButton(
+                                        onOpenChat = {
+                                            mostrandoBeluguia = true
+                                        }
+                                    )
                                 }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
 
-// =====================================
-// PANTALLA PROVISIONAL
-// =====================================
-
-@Composable
-private fun PantallaProvisional(
-    titulo: String,
-    seccion: String,
-    alCambiarSeccion: (String) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.White)
-    ) {
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = titulo,
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFF0057CE)
-            )
-        }
-        NavegacionInferior(
-            seccionSeleccionada = seccion,
-            alCambiarSeccion = alCambiarSeccion
-        )
-    }
-}
+                            } // <--- Cierra el box
+                        } // <--- Cierra el when exterior
+                    } // <--- Cierra Surface
+                } // <--- Cierra Mi_pequeno_emprendedorTheme
+            } // <--- Cierra setContent
+        } // <--- Cierra onCreate
+    } // <--- Cierra class MainActivity
 
 // =====================================
 // PANTALLAS SECUNDARIAS DE CONFIGURACIÓN
 // =====================================
 
-@Composable
-private fun PantallaOpcionConfiguracion(
-    titulo: String,
-    alVolver: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color.White)
+    @Composable
+    private fun PantallaOpcionConfiguracion(
+        titulo: String,
+        alVolver: () -> Unit
     ) {
-
-        Row(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF0057CE))
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .fillMaxSize()
+                .background(Color.White)
         ) {
 
-            IconButton(onClick = alVolver) {
-                Icon(
-                    imageVector = Icons.Default.ArrowBack,
-                    contentDescription = "Regresar",
-                    tint = Color.White
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Color(0xFF0057CE))
+                    .statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                IconButton(onClick = alVolver) {
+                    Icon(
+                        imageVector = Icons.Default.ArrowBack,
+                        contentDescription = "Regresar",
+                        tint = Color.White
+                    )
+                }
+
+                Text(
+                    text = titulo,
+                    color = Color.White,
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
 
-            Text(
-                text = titulo,
-                color = Color.White,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = "Pantalla de $titulo",
-                color = Color(0xFF0808AE),
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(20.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "Pantalla de $titulo",
+                    color = Color(0xFF0808AE),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
 }
