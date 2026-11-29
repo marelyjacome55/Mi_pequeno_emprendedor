@@ -360,15 +360,16 @@ fun CarpetaScreen(
 
     when (operacion) {
         "Nuevo" -> {
-            DialogoProductoCompartido(
+            DialogoCrearProductoRemoto(
                 carpeta = nombreCarpeta,
                 inventarioViewModel = inventarioViewModel,
                 alCerrar = { operacion = null }
             )
         }
 
+
         "Entrada", "Baja" -> {
-            DialogoMovimientoCompartido(
+            DialogoMovimientoRemoto(
                 tipo = operacion!!,
                 productos = productos,
                 inventarioViewModel = inventarioViewModel,

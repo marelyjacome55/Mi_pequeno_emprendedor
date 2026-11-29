@@ -1,6 +1,8 @@
 
 package com.example.mi_pequeno_emprendedor.feature.inventario.presentation.screens
 
+import android.util.Log
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -8,7 +10,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 
 import androidx.compose.material.icons.Icons
@@ -25,17 +26,20 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 
 import androidx.compose.ui.Alignment
@@ -44,20 +48,23 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.HistorialRepository
+import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.RegistroHistorial
 import com.example.mi_pequeno_emprendedor.feature.inventario.domain.model.Producto
-import com.example.mi_pequeno_emprendedor.feature.inventario.domain.model.TipoMovimiento
 import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.viewmodel.InventarioViewModel
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 import java.util.Locale
 
 // ==========================================
-// COLORES
+// COLORES ORIGINALES
 // ==========================================
 
 private val AzulDetalle = Color(0xFF0066E8)
@@ -69,7 +76,7 @@ private val RojoDetalle = Color(0xFFFF564B)
 private val BordeDetalle = Color(0xFFE4EBF6)
 
 // ==========================================
-// FORMATO DE PRECIO
+// FORMATO DE PRECIOS
 // ==========================================
 
 private fun formatoPrecio(valor: Double): String {
@@ -77,7 +84,7 @@ private fun formatoPrecio(valor: Double): String {
 }
 
 // ==========================================
-// PANTALLA DETALLE DEL PRODUCTO
+// DETALLE DEL PRODUCTO
 // ==========================================
 
 @Composable
@@ -88,22 +95,93 @@ fun DetalleProductoScreen(
     alCambiarSeccion: (String) -> Unit = {}
 ) {
 
-    // Consultar el producto directamente desde el ViewModel.
+    val scope = rememberCoroutineScope()
+
+    // El producto se obtiene de la lista observable.
+    // Cuando el ViewModel recarga productos, Compose
+    // actualiza automáticamente esta pantalla.
     val producto = inventarioViewModel.obtenerProducto(productoId)
 
-    // Controlar la ventana de edición.
-    var mostrarEdicion by remember {
+    var mostrarEdicion by remember(productoId) {
         mutableStateOf(false)
     }
 
-    // Mensaje para informar el resultado de cada operación.
-    var mensaje by remember {
+    var mensaje by remember(productoId) {
         mutableStateOf<String?>(null)
     }
 
-    // Movimientos registrados para el producto actual.
-    val movimientos = inventarioViewModel.movimientos.filter {
-        it.productoId == productoId
+    // ==========================================
+    // CORRECCIÓN DE LA CARGA DEL PRODUCTO
+    // ==========================================
+
+    // Evita mostrar un error antes de haber intentado
+    // recuperar el producto desde Supabase.
+    var cargaInicialSolicitada by remember(productoId) {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(productoId) {
+        if (productoId > 0 &&
+            inventarioViewModel.obtenerProducto(productoId) == null
+        ) {
+            cargaInicialSolicitada = true
+            inventarioViewModel.cargarInventario()
+        } else {
+            cargaInicialSolicitada = true
+        }
+    }
+
+    // ==========================================
+    // HISTORIAL REAL DE SUPABASE
+    // ==========================================
+
+    val historialRepository = remember {
+        HistorialRepository()
+    }
+
+    var movimientos by remember(productoId) {
+        mutableStateOf<List<RegistroHistorial>>(emptyList())
+    }
+
+    var cargandoHistorial by remember(productoId) {
+        mutableStateOf(true)
+    }
+
+    var errorHistorial by remember(productoId) {
+        mutableStateOf<String?>(null)
+    }
+
+    var recargaHistorial by remember(productoId) {
+        mutableIntStateOf(0)
+    }
+
+    LaunchedEffect(productoId, recargaHistorial) {
+        cargandoHistorial = true
+        errorHistorial = null
+
+        try {
+            val registros = historialRepository.obtenerHistorial()
+
+            movimientos = registros.filter {
+                it.producto_id == productoId.toLong()
+            }
+
+        } catch (e: CancellationException) {
+            throw e
+
+        } catch (e: Exception) {
+            Log.e(
+                "DetalleProductoScreen",
+                "Error cargando historial",
+                e
+            )
+
+            errorHistorial =
+                "No se pudo cargar el historial desde Supabase."
+
+        } finally {
+            cargandoHistorial = false
+        }
     }
 
     Scaffold(
@@ -129,7 +207,7 @@ fun DetalleProductoScreen(
         ) {
 
             // ==================================
-            // ENCABEZADO
+            // ENCABEZADO AZUL
             // ==================================
 
             EncabezadoDetalle(
@@ -142,7 +220,7 @@ fun DetalleProductoScreen(
             ) {
 
                 // ==================================
-                // BOTÓN REGRESAR
+                // VOLVER
                 // ==================================
 
                 Surface(
@@ -150,6 +228,7 @@ fun DetalleProductoScreen(
                     color = Color(0xFFF0F5FF),
                     shape = RoundedCornerShape(13.dp)
                 ) {
+
                     Row(
                         modifier = Modifier.padding(
                             horizontal = 12.dp,
@@ -164,24 +243,89 @@ fun DetalleProductoScreen(
                             tint = AzulDetalle
                         )
 
-                        Spacer(
-                            modifier = Modifier.width(8.dp)
-                        )
+                        Spacer(Modifier.width(8.dp))
 
                         Text(
-                            text = "Volver a la carpeta",
+                            text = "Volver",
                             color = AzulDetalle,
                             fontSize = 14.sp
                         )
                     }
                 }
 
+                // ==================================
+                // PRODUCTO TODAVÍA NO CARGADO
+                // ==================================
+
                 if (producto == null) {
 
-                    Text(
-                        text = "No se encontró el producto.",
-                        color = RojoDetalle
-                    )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color(0xFFF6F9FF),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(
+                            1.dp,
+                            BordeDetalle
+                        )
+                    ) {
+
+                        Column(
+                            modifier = Modifier.padding(24.dp),
+                            horizontalAlignment =
+                                Alignment.CenterHorizontally,
+                            verticalArrangement =
+                                Arrangement.spacedBy(12.dp)
+                        ) {
+
+                            if (
+                                !cargaInicialSolicitada ||
+                                inventarioViewModel.cargando
+                            ) {
+
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                Text(
+                                    text = "Cargando información del producto...",
+                                    color = GrisDetalle,
+                                    fontSize = 14.sp
+                                )
+
+                            } else {
+
+                                Icon(
+                                    imageVector = Icons.Default.Inventory2,
+                                    contentDescription = null,
+                                    tint = AzulDetalle,
+                                    modifier = Modifier.size(42.dp)
+                                )
+
+                                Text(
+                                    text = "No se pudo cargar el producto.",
+                                    color = TextoDetalle,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                Text(
+                                    text = inventarioViewModel.errorCarga
+                                        ?: "Comprueba tu conexión y vuelve a intentarlo.",
+                                    color = GrisDetalle,
+                                    fontSize = 13.sp,
+                                    textAlign = TextAlign.Center
+                                )
+
+                                TextButton(
+                                    onClick = {
+                                        inventarioViewModel.cargarInventario()
+                                    }
+                                ) {
+                                    Text("Reintentar")
+                                }
+                            }
+                        }
+                    }
 
                 } else {
 
@@ -194,7 +338,7 @@ fun DetalleProductoScreen(
                     )
 
                     // ==================================
-                    // EXISTENCIAS Y AJUSTES
+                    // EXISTENCIAS
                     // ==================================
 
                     Surface(
@@ -205,8 +349,10 @@ fun DetalleProductoScreen(
 
                         Column(
                             modifier = Modifier.padding(20.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalAlignment =
+                                Alignment.CenterHorizontally,
+                            verticalArrangement =
+                                Arrangement.spacedBy(12.dp)
                         ) {
 
                             Text(
@@ -229,25 +375,31 @@ fun DetalleProductoScreen(
                                 color = GrisDetalle
                             )
 
-                            // Estado del inventario.
                             val estado = when {
-                                producto.existencias == 0 -> "Agotado"
-                                producto.existencias <= 3 -> "Stock bajo"
-                                else -> "Disponible"
+                                producto.existencias == 0 ->
+                                    "Agotado"
+
+                                producto.existencias <= 3 ->
+                                    "Stock bajo"
+
+                                else ->
+                                    "Disponible"
                             }
 
-                            val colorEstado = if (
-                                producto.existencias <= 3
-                            ) {
-                                RojoDetalle
-                            } else {
-                                VerdeDetalle
-                            }
+                            val colorEstado =
+                                if (producto.existencias <= 3) {
+                                    RojoDetalle
+                                } else {
+                                    VerdeDetalle
+                                }
 
                             Surface(
-                                color = colorEstado.copy(alpha = 0.12f),
+                                color = colorEstado.copy(
+                                    alpha = 0.12f
+                                ),
                                 shape = CircleShape
                             ) {
+
                                 Text(
                                     text = estado,
                                     modifier = Modifier.padding(
@@ -269,29 +421,67 @@ fun DetalleProductoScreen(
                                 color = TextoDetalle
                             )
 
+                            if (
+                                inventarioViewModel.realizandoMovimiento
+                            ) {
+
+                                LinearProgressIndicator(
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                Text(
+                                    text = "Actualizando existencias...",
+                                    fontSize = 12.sp,
+                                    color = GrisDetalle
+                                )
+                            }
+
                             Row(
                                 horizontalArrangement =
                                     Arrangement.spacedBy(16.dp),
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment =
+                                    Alignment.CenterVertically
                             ) {
 
-                                // RESTAR UNA UNIDAD
+                                // ==================================
+                                // BOTÓN -1
+                                // ==================================
+
                                 OutlinedButton(
                                     onClick = {
 
-                                        val realizado =
-                                            inventarioViewModel
-                                                .disminuirUnaUnidad(
-                                                    productoId
-                                                )
+                                        scope.launch {
 
-                                        mensaje = if (realizado) {
-                                            "Se descontó 1 unidad."
-                                        } else {
-                                            "No hay existencias para descontar."
+                                            val realizado =
+                                                inventarioViewModel
+                                                    .ajustarStockRemoto(
+                                                        id = productoId,
+                                                        diferencia = -1,
+                                                        motivo = "ajuste"
+                                                    )
+
+                                            if (realizado) {
+
+                                                mensaje =
+                                                    "Se descontó 1 unidad correctamente."
+
+                                                recargaHistorial++
+
+                                            } else {
+
+                                                mensaje =
+                                                    inventarioViewModel
+                                                        .errorMovimiento
+                                                        ?: "No se pudo descontar la unidad."
+                                            }
                                         }
                                     },
-                                    enabled = producto.existencias > 0,
+
+                                    enabled =
+                                        producto.existencias > 0 &&
+                                                !inventarioViewModel.realizandoMovimiento &&
+                                                !inventarioViewModel.guardandoProducto,
+
                                     shape = RoundedCornerShape(13.dp)
                                 ) {
 
@@ -300,30 +490,51 @@ fun DetalleProductoScreen(
                                         contentDescription = null
                                     )
 
-                                    Spacer(
-                                        modifier = Modifier.width(5.dp)
-                                    )
+                                    Spacer(Modifier.width(5.dp))
 
                                     Text("-1")
                                 }
 
-                                // SUMAR UNA UNIDAD
+                                // ==================================
+                                // BOTÓN +1
+                                // ==================================
+
                                 Button(
                                     onClick = {
 
-                                        val realizado =
-                                            inventarioViewModel
-                                                .aumentarUnaUnidad(
-                                                    productoId
-                                                )
+                                        scope.launch {
 
-                                        mensaje = if (realizado) {
-                                            "Se agregó 1 unidad."
-                                        } else {
-                                            "No se pudo realizar el ajuste."
+                                            val realizado =
+                                                inventarioViewModel
+                                                    .ajustarStockRemoto(
+                                                        id = productoId,
+                                                        diferencia = 1,
+                                                        motivo = "ajuste"
+                                                    )
+
+                                            if (realizado) {
+
+                                                mensaje =
+                                                    "Se agregó 1 unidad correctamente."
+
+                                                recargaHistorial++
+
+                                            } else {
+
+                                                mensaje =
+                                                    inventarioViewModel
+                                                        .errorMovimiento
+                                                        ?: "No se pudo agregar la unidad."
+                                            }
                                         }
                                     },
+
+                                    enabled =
+                                        !inventarioViewModel.realizandoMovimiento &&
+                                                !inventarioViewModel.guardandoProducto,
+
                                     shape = RoundedCornerShape(13.dp),
+
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = AzulDetalle
                                     )
@@ -334,9 +545,7 @@ fun DetalleProductoScreen(
                                         contentDescription = null
                                     )
 
-                                    Spacer(
-                                        modifier = Modifier.width(5.dp)
-                                    )
+                                    Spacer(Modifier.width(5.dp))
 
                                     Text("+1")
                                 }
@@ -345,15 +554,23 @@ fun DetalleProductoScreen(
                     }
 
                     // ==================================
-                    // BOTÓN EDITAR PRODUCTO
+                    // EDITAR PRODUCTO
                     // ==================================
 
                     Button(
                         onClick = {
+                            inventarioViewModel.limpiarErrorProducto()
                             mostrarEdicion = true
                         },
+
+                        enabled =
+                            !inventarioViewModel.guardandoProducto &&
+                                    !inventarioViewModel.realizandoMovimiento,
+
                         modifier = Modifier.fillMaxWidth(),
+
                         shape = RoundedCornerShape(13.dp),
+
                         colors = ButtonDefaults.buttonColors(
                             containerColor = AzulDetalle
                         )
@@ -364,25 +581,89 @@ fun DetalleProductoScreen(
                             contentDescription = null
                         )
 
-                        Spacer(
-                            modifier = Modifier.width(8.dp)
-                        )
+                        Spacer(Modifier.width(8.dp))
 
                         Text("Editar producto")
                     }
 
                     // ==================================
-                    // HISTORIAL DE MOVIMIENTOS
+                    // HISTORIAL DEL PRODUCTO
                     // ==================================
 
-                    Text(
-                        text = "Historial de movimientos",
-                        fontSize = 21.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextoDetalle
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement =
+                            Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
 
-                    if (movimientos.isEmpty()) {
+                        Text(
+                            text = "Historial de movimientos",
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = TextoDetalle,
+                            modifier = Modifier.weight(1f)
+                        )
+
+                        TextButton(
+                            onClick = {
+                                recargaHistorial++
+                            },
+                            enabled = !cargandoHistorial
+                        ) {
+                            Text("Actualizar")
+                        }
+                    }
+
+                    if (cargandoHistorial) {
+
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        Text(
+                            text = "Cargando historial...",
+                            fontSize = 12.sp,
+                            color = GrisDetalle
+                        )
+                    }
+
+                    if (errorHistorial != null) {
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFFFFF1F1),
+                            shape = RoundedCornerShape(14.dp)
+                        ) {
+
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement =
+                                    Arrangement.spacedBy(8.dp)
+                            ) {
+
+                                Text(
+                                    text = errorHistorial.orEmpty(),
+                                    color = RojoDetalle,
+                                    fontSize = 13.sp
+                                )
+
+                                TextButton(
+                                    onClick = {
+                                        recargaHistorial++
+                                    }
+                                ) {
+                                    Text("Reintentar")
+                                }
+                            }
+                        }
+                    }
+
+                    if (
+                        !cargandoHistorial &&
+                        errorHistorial == null &&
+                        movimientos.isEmpty()
+                    ) {
 
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
@@ -398,149 +679,47 @@ fun DetalleProductoScreen(
                                 text = "Este producto todavía no tiene movimientos registrados.",
                                 modifier = Modifier.padding(18.dp),
                                 fontSize = 13.sp,
-                                lineHeight = 19.sp,
                                 color = GrisDetalle
                             )
                         }
+                    }
 
-                    } else {
+                    if (errorHistorial == null) {
 
                         movimientos.forEach { movimiento ->
 
-                            val esEntrada = movimiento.cantidad > 0
-
-                            Surface(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color.White,
-                                border = BorderStroke(
-                                    1.dp,
-                                    BordeDetalle
-                                )
-                            ) {
-
-                                Row(
-                                    modifier = Modifier.padding(13.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement =
-                                        Arrangement.spacedBy(12.dp)
-                                ) {
-
-                                    Box(
-                                        modifier = Modifier
-                                            .size(43.dp)
-                                            .background(
-                                                if (esEntrada) {
-                                                    Color(0xFFE5FAF0)
-                                                } else {
-                                                    Color(0xFFFFECEA)
-                                                },
-                                                CircleShape
-                                            ),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-
-                                        Icon(
-                                            imageVector = if (esEntrada) {
-                                                Icons.Default.TrendingUp
-                                            } else {
-                                                Icons.Default.TrendingDown
-                                            },
-                                            contentDescription = null,
-                                            tint = if (esEntrada) {
-                                                VerdeDetalle
-                                            } else {
-                                                RojoDetalle
-                                            }
-                                        )
-                                    }
-
-                                    Column(
-                                        modifier = Modifier.weight(1f)
-                                    ) {
-
-                                        Text(
-                                            text = when (movimiento.tipo) {
-
-                                                TipoMovimiento.ENTRADA ->
-                                                    "Entrada de mercancía"
-
-                                                TipoMovimiento.BAJA ->
-                                                    "Baja de mercancía"
-
-                                                TipoMovimiento.AJUSTE ->
-                                                    "Ajuste de inventario"
-                                            },
-                                            color = TextoDetalle,
-                                            fontSize = 14.sp,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-
-                                        Text(
-                                            text = movimiento.fecha,
-                                            color = GrisDetalle,
-                                            fontSize = 11.sp
-                                        )
-
-                                        Text(
-                                            text = "${movimiento.existenciasAnteriores} → ${movimiento.existenciasNuevas} unidades",
-                                            color = GrisDetalle,
-                                            fontSize = 11.sp
-                                        )
-                                    }
-
-                                    Text(
-                                        text = if (esEntrada) {
-                                            "+${movimiento.cantidad}"
-                                        } else {
-                                            "${movimiento.cantidad}"
-                                        },
-                                        color = if (esEntrada) {
-                                            VerdeDetalle
-                                        } else {
-                                            RojoDetalle
-                                        },
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 16.sp
-                                    )
-                                }
-                            }
+                            TarjetaHistorialProducto(
+                                movimiento = movimiento
+                            )
                         }
                     }
+
+                    Spacer(Modifier.height(16.dp))
                 }
             }
         }
     }
 
     // ==========================================
-    // DIÁLOGO PARA EDITAR PRODUCTO
+    // EDITAR PRODUCTO EN SUPABASE
     // ==========================================
 
     if (mostrarEdicion && producto != null) {
 
-        DialogoEditarProducto(
+        DialogoEditarProductoRemoto(
             producto = producto,
+            inventarioViewModel = inventarioViewModel,
 
-            alCancelar = {
+            alCerrar = {
                 mostrarEdicion = false
             },
 
-            alGuardar = { nombre, presentacion, compra, venta ->
+            alGuardado = {
+                mostrarEdicion = false
 
-                val actualizado = inventarioViewModel.editarProducto(
-                    id = productoId,
-                    nombre = nombre,
-                    presentacion = presentacion,
-                    precioCompra = compra,
-                    precioVenta = venta
-                )
+                mensaje = "Producto actualizado correctamente."
 
-                if (actualizado) {
-                    mostrarEdicion = false
-                    mensaje = "Producto actualizado correctamente."
-                } else {
-                    mensaje = "No se pudo actualizar el producto."
-                }
+                recargaHistorial++
             }
         )
     }
@@ -579,7 +758,120 @@ fun DetalleProductoScreen(
 }
 
 // ==========================================
-// ENCABEZADO AZUL
+// TARJETA DEL HISTORIAL
+// ==========================================
+
+@Composable
+private fun TarjetaHistorialProducto(
+    movimiento: RegistroHistorial
+) {
+
+    val diferencia = movimiento.diferenciaStock
+
+    val colorMovimiento = when {
+        movimiento.esEntrada -> VerdeDetalle
+        movimiento.esBaja -> RojoDetalle
+        movimiento.esAjuste -> AzulDetalle
+        movimiento.esCreacion -> VerdeDetalle
+        else -> AzulDetalle
+    }
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, BordeDetalle),
+        shadowElevation = 2.dp
+    ) {
+
+        Row(
+            modifier = Modifier.padding(13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement =
+                Arrangement.spacedBy(12.dp)
+        ) {
+
+            Box(
+                modifier = Modifier
+                    .size(43.dp)
+                    .background(
+                        colorMovimiento.copy(alpha = 0.12f),
+                        CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+
+                Icon(
+                    imageVector = when {
+                        movimiento.esEntrada ||
+                                movimiento.esCreacion ->
+                            Icons.Default.TrendingUp
+
+                        movimiento.esBaja ->
+                            Icons.Default.TrendingDown
+
+                        else ->
+                            Icons.Default.Edit
+                    },
+                    contentDescription = null,
+                    tint = colorMovimiento
+                )
+            }
+
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement =
+                    Arrangement.spacedBy(5.dp)
+            ) {
+
+                Text(
+                    text = movimiento.titulo,
+                    color = TextoDetalle,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+
+                Text(
+                    text = movimiento.fecha,
+                    color = GrisDetalle,
+                    fontSize = 11.sp
+                )
+
+                Text(
+                    text = movimiento.descripcionValores,
+                    color = GrisDetalle,
+                    fontSize = 12.sp
+                )
+
+                if (!movimiento.motivo.isNullOrBlank()) {
+
+                    Text(
+                        text = "Motivo: ${movimiento.motivo}",
+                        color = GrisDetalle,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+
+            if (diferencia != null) {
+
+                Text(
+                    text = if (diferencia > 0) {
+                        "+$diferencia"
+                    } else {
+                        "$diferencia"
+                    },
+                    color = colorMovimiento,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 16.sp
+                )
+            }
+        }
+    }
+}
+
+// ==========================================
+// ENCABEZADO AZUL ORIGINAL
 // ==========================================
 
 @Composable
@@ -610,10 +902,7 @@ private fun EncabezadoDetalle(
 
             val onda = Path().apply {
 
-                moveTo(
-                    0f,
-                    alto * 0.8f
-                )
+                moveTo(0f, alto * 0.8f)
 
                 cubicTo(
                     ancho * 0.3f,
@@ -692,12 +981,14 @@ private fun InformacionProducto(
 
         Column(
             modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
+            verticalArrangement =
+                Arrangement.spacedBy(13.dp)
         ) {
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)
+                horizontalArrangement =
+                    Arrangement.spacedBy(14.dp)
             ) {
 
                 Box(
@@ -770,7 +1061,7 @@ private fun InformacionProducto(
             )
 
             FilaInformacion(
-                etiqueta = "Última entrada",
+                etiqueta = "Última actualización",
                 valor = producto.ultimaEntrada
             )
         }
@@ -789,7 +1080,8 @@ private fun FilaInformacion(
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement =
+            Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
 
@@ -809,152 +1101,4 @@ private fun FilaInformacion(
             modifier = Modifier.weight(1f)
         )
     }
-}
-
-// ==========================================
-// DIÁLOGO PARA EDITAR PRODUCTO
-// ==========================================
-
-@Composable
-private fun DialogoEditarProducto(
-    producto: Producto,
-    alCancelar: () -> Unit,
-    alGuardar: (
-        String,
-        String,
-        Double,
-        Double
-    ) -> Unit
-) {
-
-    var nombre by remember(producto.id) {
-        mutableStateOf(producto.nombre)
-    }
-
-    var presentacion by remember(producto.id) {
-        mutableStateOf(producto.presentacion)
-    }
-
-    var compraTexto by remember(producto.id) {
-        mutableStateOf(producto.precioCompra.toString())
-    }
-
-    var ventaTexto by remember(producto.id) {
-        mutableStateOf(producto.precioVenta.toString())
-    }
-
-    val compra = compraTexto.toDoubleOrNull()
-    val venta = ventaTexto.toDoubleOrNull()
-
-    val datosValidos =
-        nombre.isNotBlank() &&
-                presentacion.isNotBlank() &&
-                compra != null &&
-                compra.isFinite() &&
-                compra >= 0 &&
-                venta != null &&
-                venta.isFinite() &&
-                venta >= 0
-
-    AlertDialog(
-        onDismissRequest = alCancelar,
-
-        title = {
-            Text("Editar producto")
-        },
-
-        text = {
-
-            Column(
-                modifier = Modifier.verticalScroll(
-                    rememberScrollState()
-                ),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-
-                OutlinedTextField(
-                    value = nombre,
-                    onValueChange = {
-                        nombre = it
-                    },
-                    label = {
-                        Text("Nombre")
-                    },
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = presentacion,
-                    onValueChange = {
-                        presentacion = it
-                    },
-                    label = {
-                        Text("Presentación")
-                    },
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = compraTexto,
-                    onValueChange = {
-                        compraTexto = it
-                    },
-                    label = {
-                        Text("Precio de compra")
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal
-                    ),
-                    singleLine = true
-                )
-
-                OutlinedTextField(
-                    value = ventaTexto,
-                    onValueChange = {
-                        ventaTexto = it
-                    },
-                    label = {
-                        Text("Precio de venta")
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Decimal
-                    ),
-                    singleLine = true
-                )
-            }
-        },
-
-        confirmButton = {
-
-            TextButton(
-                enabled = datosValidos,
-                onClick = {
-
-                    val precioCompra =
-                        compra ?: return@TextButton
-
-                    val precioVenta =
-                        venta ?: return@TextButton
-
-                    alGuardar(
-                        nombre.trim(),
-                        presentacion.trim(),
-                        precioCompra,
-                        precioVenta
-                    )
-                }
-            ) {
-                Text("Guardar cambios")
-            }
-        },
-
-        dismissButton = {
-
-            TextButton(
-                onClick = alCancelar
-            ) {
-                Text("Cancelar")
-            }
-        }
-    )
 }

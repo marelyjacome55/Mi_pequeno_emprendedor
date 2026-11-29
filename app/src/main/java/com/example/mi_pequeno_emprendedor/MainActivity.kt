@@ -7,16 +7,28 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
+
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+
 import androidx.lifecycle.ViewModelProvider
+
+import com.example.mi_pequeno_emprendedor.data.auth.AuthRepository
 
 import com.example.mi_pequeno_emprendedor.feature.inicio.presentation.screens.InicioScreen
 import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.screens.InventarioScreen
@@ -24,7 +36,15 @@ import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.screen
 import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.screens.DetalleProductoScreen
 import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.viewmodel.InventarioViewModel
 import com.example.mi_pequeno_emprendedor.feature.historial.presentation.screens.HistorialScreen
+
+import com.example.mi_pequeno_emprendedor.ui.login.LoginScreen
+import com.example.mi_pequeno_emprendedor.ui.registro.RegistroScreen
+import com.example.mi_pequeno_emprendedor.ui.venta.VentaScreen
 import com.example.mi_pequeno_emprendedor.ui.theme.Mi_pequeno_emprendedorTheme
+
+// ==========================================
+// ACTIVIDAD PRINCIPAL
+// ==========================================
 
 class MainActivity : ComponentActivity() {
 
@@ -33,7 +53,6 @@ class MainActivity : ComponentActivity() {
 
         enableEdgeToEdge()
 
-        // El ViewModel se comparte entre todas las pantallas.
         val inventarioViewModel = ViewModelProvider(this)[
             InventarioViewModel::class.java
         ]
@@ -41,9 +60,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             Mi_pequeno_emprendedorTheme {
                 Surface(
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxSize(),
+                    color = Color.White
                 ) {
-                    NavegacionTemporal(
+                    AplicacionPrincipal(
                         inventarioViewModel = inventarioViewModel
                     )
                 }
@@ -51,6 +71,102 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+// ==========================================
+// AUTENTICACION Y ACCESO A LA APP
+// ==========================================
+
+@Composable
+private fun AplicacionPrincipal(
+    inventarioViewModel: InventarioViewModel
+) {
+    val authRepository = remember {
+        AuthRepository()
+    }
+
+    var pantallaAutenticacion by remember {
+        mutableStateOf("cargando")
+    }
+
+    // Comprueba si ya existe una sesion de Supabase.
+    LaunchedEffect(Unit) {
+        pantallaAutenticacion = try {
+            if (authRepository.haySesionActiva()) {
+                "app"
+            } else {
+                "login"
+            }
+        } catch (e: Exception) {
+            "login"
+        }
+    }
+
+    BackHandler(
+        enabled = pantallaAutenticacion == "registro"
+    ) {
+        pantallaAutenticacion = "login"
+    }
+
+    when (pantallaAutenticacion) {
+
+        // =====================================
+        // COMPROBANDO SESION
+        // =====================================
+
+        "cargando" -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(
+                    color = Color(0xFF0066E8)
+                )
+            }
+        }
+
+        // =====================================
+        // INICIAR SESION
+        // =====================================
+
+        "login" -> {
+            LoginScreen(
+                onIniciado = {
+                    pantallaAutenticacion = "app"
+                },
+
+                onRegistrarse = {
+                    pantallaAutenticacion = "registro"
+                }
+            )
+        }
+
+        // =====================================
+        // REGISTRARSE
+        // =====================================
+
+        "registro" -> {
+            RegistroScreen(
+                onRegistrado = {
+                    pantallaAutenticacion = "app"
+                }
+            )
+        }
+
+        // =====================================
+        // APLICACION AUTENTICADA
+        // =====================================
+
+        "app" -> {
+            NavegacionTemporal(
+                inventarioViewModel = inventarioViewModel
+            )
+        }
+    }
+}
+
+// ==========================================
+// NAVEGACION ENTRE MODULOS
+// ==========================================
 
 @Composable
 private fun NavegacionTemporal(
@@ -68,13 +184,19 @@ private fun NavegacionTemporal(
         mutableIntStateOf(0)
     }
 
-    // Para saber a dónde regresar desde el detalle.
     var origenDetalle by rememberSaveable {
         mutableStateOf("carpeta")
     }
 
-    BackHandler(enabled = pantallaActual != "inicio") {
+    // =====================================
+    // BOTON ATRAS
+    // =====================================
+
+    BackHandler(
+        enabled = pantallaActual != "inicio"
+    ) {
         pantallaActual = when (pantallaActual) {
+            "venta" -> "inicio"
             "detalleProducto" -> origenDetalle
             "carpeta" -> "inventario"
             "inventario" -> "inicio"
@@ -82,6 +204,10 @@ private fun NavegacionTemporal(
             else -> "inicio"
         }
     }
+
+    // =====================================
+    // PANTALLAS
+    // =====================================
 
     when (pantallaActual) {
 
@@ -103,6 +229,13 @@ private fun NavegacionTemporal(
                     pantallaActual = "historial"
                 },
 
+                alRealizarVenta = {
+                    pantallaActual = "venta"
+                },
+
+                // Muestra el indicador de deslizamiento.
+                ventasDisponibles = true,
+
                 alCambiarSeccion = { seccion ->
                     if (seccion == "Inicio") {
                         pantallaActual = "inicio"
@@ -112,7 +245,19 @@ private fun NavegacionTemporal(
         }
 
         // =====================================
-        // CARPETAS DIGITALES
+        // VENTAS
+        // =====================================
+
+        "venta" -> {
+            VentaScreen(
+                onCerrar = {
+                    pantallaActual = "inicio"
+                }
+            )
+        }
+
+        // =====================================
+        // INVENTARIO
         // =====================================
 
         "inventario" -> {
@@ -133,7 +278,7 @@ private fun NavegacionTemporal(
         }
 
         // =====================================
-        // PRODUCTOS DE UNA CARPETA
+        // CARPETAS DE INVENTARIO
         // =====================================
 
         "carpeta" -> {
@@ -161,7 +306,7 @@ private fun NavegacionTemporal(
         }
 
         // =====================================
-        // HISTORIAL GENERAL
+        // HISTORIAL
         // =====================================
 
         "historial" -> {
@@ -174,10 +319,7 @@ private fun NavegacionTemporal(
 
                 alAbrirProducto = { idProducto ->
                     productoSeleccionadoId = idProducto
-
-                    // Regresar a Historial al salir del detalle.
                     origenDetalle = "historial"
-
                     pantallaActual = "detalleProducto"
                 },
 
@@ -212,7 +354,7 @@ private fun NavegacionTemporal(
         }
 
         // =====================================
-        // PANTALLA POR DEFECTO
+        // PANTALLA PREDETERMINADA
         // =====================================
 
         else -> {
@@ -223,6 +365,22 @@ private fun NavegacionTemporal(
 
                 alAbrirHistorial = {
                     pantallaActual = "historial"
+                },
+
+                alVerTodasActividades = {
+                    pantallaActual = "historial"
+                },
+
+                alRealizarVenta = {
+                    pantallaActual = "venta"
+                },
+
+                ventasDisponibles = true,
+
+                alCambiarSeccion = { seccion ->
+                    if (seccion == "Inicio") {
+                        pantallaActual = "inicio"
+                    }
                 }
             )
         }

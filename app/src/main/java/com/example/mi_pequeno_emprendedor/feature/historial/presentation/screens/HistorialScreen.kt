@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Search
@@ -32,10 +33,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-import com.example.mi_pequeno_emprendedor.feature.inventario.domain.model.MovimientoInventario
-import com.example.mi_pequeno_emprendedor.feature.inventario.domain.model.TipoMovimiento
+import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.HistorialRepository
+import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.RegistroHistorial
 import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.viewmodel.InventarioViewModel
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
+
+import kotlinx.coroutines.CancellationException
 
 private val AzulHistorial = Color(0xFF0066E8)
 private val AzulOscuroHistorial = Color(0xFF003BA6)
@@ -64,30 +67,67 @@ fun HistorialScreen(
         mutableStateOf(false)
     }
 
-    val movimientos = inventarioViewModel.movimientos
-
-    val totalEntradas = movimientos.count {
-        it.tipo == TipoMovimiento.ENTRADA
+    var registros by remember {
+        mutableStateOf<List<RegistroHistorial>>(emptyList())
     }
 
-    val totalBajas = movimientos.count {
-        it.tipo == TipoMovimiento.BAJA
+    var cargando by remember {
+        mutableStateOf(true)
     }
 
-    val totalAjustes = movimientos.count {
-        it.tipo == TipoMovimiento.AJUSTE
+    var error by remember {
+        mutableStateOf<String?>(null)
     }
 
-    val movimientosFiltrados = movimientos.filter { movimiento ->
-        val coincideBusqueda = movimiento.nombreProducto.contains(
-            busqueda.trim(),
-            ignoreCase = true
-        )
+    var recarga by remember {
+        mutableIntStateOf(0)
+    }
+
+    val repository = remember {
+        HistorialRepository()
+    }
+
+    // Cada vez que se abre esta pantalla,
+    // se consulta el historial real de Supabase.
+    LaunchedEffect(repository, recarga) {
+        cargando = true
+        error = null
+
+        try {
+            registros = repository.obtenerHistorial()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.util.Log.e(
+                "HistorialScreen",
+                "Error consultando historial",
+                e
+            )
+
+            error =
+                "No se pudo cargar el historial desde Supabase."
+        } finally {
+            cargando = false
+        }
+    }
+
+    val totalEntradas = registros.count { it.esEntrada }
+    val totalBajas = registros.count { it.esBaja }
+    val totalAjustes = registros.count { it.esAjuste }
+
+    val movimientosFiltrados = registros.filter { registro ->
+        val coincideBusqueda =
+            registro.nombre_producto.contains(
+                busqueda.trim(),
+                ignoreCase = true
+            )
 
         val coincideTipo = when (filtro) {
-            "Entradas" -> movimiento.tipo == TipoMovimiento.ENTRADA
-            "Bajas" -> movimiento.tipo == TipoMovimiento.BAJA
-            "Ajustes" -> movimiento.tipo == TipoMovimiento.AJUSTE
+            "Entradas" -> registro.esEntrada
+            "Bajas" -> registro.esBaja
+            "Ajustes" -> registro.esAjuste
+            "Ediciones" -> registro.esEdicion
+            "Creaciones" -> registro.esCreacion
             else -> true
         }
 
@@ -113,7 +153,6 @@ fun HistorialScreen(
                 .background(Color.White)
                 .verticalScroll(rememberScrollState())
         ) {
-
             EncabezadoHistorial()
 
             Column(
@@ -149,9 +188,49 @@ fun HistorialScreen(
                     }
                 }
 
+                if (cargando) {
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text(
+                        "Cargando historial desde Supabase...",
+                        color = GrisHistorial,
+                        fontSize = 12.sp
+                    )
+                }
+
+                if (error != null) {
+                    Surface(
+                        color = Color(0xFFFFF1F1),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp)
+                        ) {
+                            Text(
+                                error.orEmpty(),
+                                color = Color(0xFFB42318),
+                                fontSize = 13.sp
+                            )
+
+                            TextButton(
+                                onClick = {
+                                    recarga++
+                                },
+                                enabled = !cargando
+                            ) {
+                                Text("Reintentar")
+                            }
+                        }
+                    }
+                }
+
+                // Indicadores originales.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement =
+                        Arrangement.spacedBy(8.dp)
                 ) {
                     IndicadorHistorial(
                         titulo = "Entradas",
@@ -193,7 +272,7 @@ fun HistorialScreen(
                         Spacer(Modifier.width(12.dp))
 
                         Text(
-                            text = "Consulta los movimientos registrados en el inventario.",
+                            text = "Consulta los cambios reales registrados en el inventario.",
                             color = Color(0xFF425ED0),
                             fontSize = 13.sp,
                             lineHeight = 18.sp
@@ -201,9 +280,11 @@ fun HistorialScreen(
                     }
                 }
 
+                // Buscador y filtros.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement =
+                        Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     OutlinedTextField(
@@ -228,21 +309,27 @@ fun HistorialScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFFF0F5FF),
-                            unfocusedContainerColor = Color(0xFFF0F5FF),
+                            focusedContainerColor =
+                                Color(0xFFF0F5FF),
+                            unfocusedContainerColor =
+                                Color(0xFFF0F5FF),
                             focusedBorderColor = AzulHistorial,
-                            unfocusedBorderColor = Color.Transparent
+                            unfocusedBorderColor =
+                                Color.Transparent
                         )
                     )
 
                     Box {
                         TextButton(
-                            onClick = { mostrarFiltros = true }
+                            onClick = {
+                                mostrarFiltros = true
+                            }
                         ) {
                             Icon(
                                 imageVector = Icons.Default.FilterList,
                                 contentDescription = null
                             )
+
                             Text("Filtrar")
                         }
 
@@ -256,10 +343,15 @@ fun HistorialScreen(
                                 "Todos",
                                 "Entradas",
                                 "Bajas",
-                                "Ajustes"
+                                "Ajustes",
+                                "Ediciones",
+                                "Creaciones"
                             ).forEach { opcion ->
+
                                 DropdownMenuItem(
-                                    text = { Text(opcion) },
+                                    text = {
+                                        Text(opcion)
+                                    },
                                     onClick = {
                                         filtro = opcion
                                         mostrarFiltros = false
@@ -272,7 +364,8 @@ fun HistorialScreen(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement =
+                        Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -289,17 +382,26 @@ fun HistorialScreen(
                     )
                 }
 
-                if (movimientosFiltrados.isEmpty()) {
+                if (
+                    !cargando &&
+                    error == null &&
+                    movimientosFiltrados.isEmpty()
+                ) {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         color = Color(0xFFF7FAFF),
-                        border = BorderStroke(1.dp, BordeHistorial),
+                        border = BorderStroke(
+                            1.dp,
+                            BordeHistorial
+                        ),
                         shape = RoundedCornerShape(15.dp)
                     ) {
                         Column(
                             modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalAlignment =
+                                Alignment.CenterHorizontally,
+                            verticalArrangement =
+                                Arrangement.spacedBy(8.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.SwapVert,
@@ -309,7 +411,7 @@ fun HistorialScreen(
                             )
 
                             Text(
-                                text = if (movimientos.isEmpty()) {
+                                text = if (registros.isEmpty()) {
                                     "Todavía no hay movimientos"
                                 } else {
                                     "No hay resultados"
@@ -319,8 +421,8 @@ fun HistorialScreen(
                             )
 
                             Text(
-                                text = if (movimientos.isEmpty()) {
-                                    "Registra una entrada, baja o ajuste de inventario para verlo aquí."
+                                text = if (registros.isEmpty()) {
+                                    "Los cambios de inventario aparecerán aquí."
                                 } else {
                                     "Prueba otra búsqueda o cambia el filtro."
                                 },
@@ -330,12 +432,21 @@ fun HistorialScreen(
                             )
                         }
                     }
-                } else {
-                    movimientosFiltrados.forEach { movimiento ->
-                        TarjetaMovimientoHistorial(
-                            movimiento = movimiento,
+
+                } else if (error == null) {
+
+                    movimientosFiltrados.forEach { registro ->
+                        TarjetaRegistroHistorial(
+                            registro = registro,
                             alAbrir = {
-                                alAbrirProducto(movimiento.productoId)
+                                if (
+                                    registro.producto_id in
+                                    1..Int.MAX_VALUE.toLong()
+                                ) {
+                                    alAbrirProducto(
+                                        registro.producto_id.toInt()
+                                    )
+                                }
                             }
                         )
                     }
@@ -348,7 +459,7 @@ fun HistorialScreen(
 }
 
 // =====================================
-// ENCABEZADO
+// ENCABEZADO AZUL
 // =====================================
 
 @Composable
@@ -394,7 +505,9 @@ private fun EncabezadoHistorial() {
 
             drawPath(
                 path = onda,
-                color = Color(0xFF49A2FF).copy(alpha = 0.43f)
+                color = Color(0xFF49A2FF).copy(
+                    alpha = 0.43f
+                )
             )
         }
 
@@ -445,7 +558,8 @@ private fun IndicadorHistorial(
         Column(
             modifier = Modifier.padding(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceEvenly
+            verticalArrangement =
+                Arrangement.SpaceEvenly
         ) {
             Text(
                 text = titulo,
@@ -465,26 +579,22 @@ private fun IndicadorHistorial(
 }
 
 // =====================================
-// MOVIMIENTO INDIVIDUAL
+// TARJETAS DE MOVIMIENTO
 // =====================================
 
 @Composable
-private fun TarjetaMovimientoHistorial(
-    movimiento: MovimientoInventario,
+private fun TarjetaRegistroHistorial(
+    registro: RegistroHistorial,
     alAbrir: () -> Unit
 ) {
-    val entrada = movimiento.cantidad > 0
+    val entrada = registro.esEntrada
 
-    val colorMovimiento = if (entrada) {
-        VerdeHistorial
-    } else {
-        RojoHistorial
-    }
-
-    val titulo = when (movimiento.tipo) {
-        TipoMovimiento.ENTRADA -> "Entrada de mercancía"
-        TipoMovimiento.BAJA -> "Baja de mercancía"
-        TipoMovimiento.AJUSTE -> "Ajuste de inventario"
+    val colorMovimiento = when {
+        registro.esEntrada -> VerdeHistorial
+        registro.esBaja -> RojoHistorial
+        registro.esAjuste -> AzulHistorial
+        registro.esCreacion -> VerdeHistorial
+        else -> AzulHistorial
     }
 
     Surface(
@@ -498,7 +608,8 @@ private fun TarjetaMovimientoHistorial(
         Row(
             modifier = Modifier.padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement =
+                Arrangement.spacedBy(10.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -510,10 +621,16 @@ private fun TarjetaMovimientoHistorial(
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (entrada) {
-                        Icons.Default.TrendingUp
-                    } else {
-                        Icons.Default.TrendingDown
+                    imageVector = when {
+                        registro.esEntrada ||
+                                registro.esCreacion ->
+                            Icons.Default.TrendingUp
+
+                        registro.esBaja ->
+                            Icons.Default.TrendingDown
+
+                        else ->
+                            Icons.Default.Edit
                     },
                     contentDescription = null,
                     tint = colorMovimiento
@@ -522,10 +639,11 @@ private fun TarjetaMovimientoHistorial(
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement =
+                    Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = movimiento.nombreProducto,
+                    text = registro.nombre_producto,
                     color = TextoHistorial,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
@@ -534,47 +652,57 @@ private fun TarjetaMovimientoHistorial(
                 )
 
                 Text(
-                    text = titulo,
+                    text = registro.titulo,
                     color = GrisHistorial,
                     fontSize = 12.sp
                 )
 
                 Text(
-                    text = movimiento.fecha,
+                    text = registro.fecha,
                     color = Color(0xFF716FE3),
                     fontSize = 11.sp
                 )
 
                 Text(
-                    text = "${movimiento.existenciasAnteriores} → " +
-                            "${movimiento.existenciasNuevas} unidades",
+                    text = registro.descripcionValores,
                     color = GrisHistorial,
-                    fontSize = 11.sp
+                    fontSize = 12.sp
                 )
+
+                if (!registro.motivo.isNullOrBlank()) {
+                    Text(
+                        text = "Motivo: ${registro.motivo}",
+                        color = GrisHistorial,
+                        fontSize = 11.sp
+                    )
+                }
             }
 
             Column(
                 horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement =
+                    Arrangement.spacedBy(8.dp)
             ) {
-                Surface(
-                    color = colorMovimiento.copy(alpha = 0.11f),
-                    shape = CircleShape
-                ) {
-                    Text(
-                        text = if (entrada) {
-                            "+${movimiento.cantidad} uds"
-                        } else {
-                            "${movimiento.cantidad} uds"
-                        },
-                        modifier = Modifier.padding(
-                            horizontal = 10.dp,
-                            vertical = 6.dp
-                        ),
-                        color = colorMovimiento,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp
-                    )
+                registro.diferenciaStock?.let { diferencia ->
+                    Surface(
+                        color = colorMovimiento.copy(alpha = 0.11f),
+                        shape = CircleShape
+                    ) {
+                        Text(
+                            text = if (diferencia > 0) {
+                                "+$diferencia uds"
+                            } else {
+                                "$diferencia uds"
+                            },
+                            modifier = Modifier.padding(
+                                horizontal = 10.dp,
+                                vertical = 6.dp
+                            ),
+                            color = colorMovimiento,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
 
                 Icon(

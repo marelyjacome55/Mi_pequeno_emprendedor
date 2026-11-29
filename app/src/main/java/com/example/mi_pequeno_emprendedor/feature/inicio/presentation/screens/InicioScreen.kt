@@ -5,44 +5,37 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.CardGiftcard
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.NotificationsNone
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.TrendingUp
-
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -66,6 +59,28 @@ private val GrisTexto = Color(0xFF7783A5)
 private val BordeTarjeta = Color(0xFFE5EBF5)
 
 // ==========================================
+// DATOS DE INICIO
+// ==========================================
+
+data class ActividadInicio(
+    val id: Int,
+    val titulo: String,
+    val fecha: String,
+    val valor: String
+)
+
+data class DatosInicio(
+    val nombreUsuario: String? = null,
+    val idUsuario: String? = null,
+    val ventasHoy: String? = null,
+    val gananciaEstimada: String? = null,
+    val variacionVentas: String? = null,
+    val variacionGanancia: String? = null,
+    val actividades: List<ActividadInicio> = emptyList(),
+    val tieneNotificaciones: Boolean = false
+)
+
+// ==========================================
 // PANTALLA PRINCIPAL
 // ==========================================
 
@@ -78,7 +93,9 @@ fun InicioScreen(
     alVerTodasActividades: () -> Unit = {},
     alAbrirActividad: (Int) -> Unit = {},
     alRealizarVenta: () -> Unit = {},
-    alCambiarSeccion: (String) -> Unit = {}
+    alCambiarSeccion: (String) -> Unit = {},
+    datos: DatosInicio = DatosInicio(),
+    ventasDisponibles: Boolean = false
 ) {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
@@ -99,28 +116,34 @@ fun InicioScreen(
                 .background(Color.White)
                 .verticalScroll(rememberScrollState())
         ) {
+
             EncabezadoInicio(
-                nombre = "Marely",
-                idUsuario = "A00-001",
+                nombre = datos.nombreUsuario,
+                idUsuario = datos.idUsuario,
+                tieneNotificaciones = datos.tieneNotificaciones,
                 alAbrirNotificaciones = alAbrirNotificaciones,
                 alAbrirPerfil = alAbrirPerfil
             )
 
             FilaTarjetasInicio(
+                datos = datos,
                 alAbrirHistorial = alAbrirHistorial,
                 alAbrirInventario = alAbrirInventario
             )
 
             ActividadReciente(
+                actividades = datos.actividades,
                 alVerTodas = alVerTodasActividades,
                 alAbrirActividad = alAbrirActividad
             )
 
-            IndicadorRealizarVenta(
-                alRealizarVenta = alRealizarVenta
-            )
+            if (ventasDisponibles) {
+                IndicadorRealizarVenta(
+                    alRealizarVenta = alRealizarVenta
+                )
+            }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(Modifier.height(24.dp))
         }
     }
 }
@@ -131,8 +154,9 @@ fun InicioScreen(
 
 @Composable
 private fun EncabezadoInicio(
-    nombre: String,
-    idUsuario: String,
+    nombre: String?,
+    idUsuario: String?,
+    tieneNotificaciones: Boolean,
     alAbrirNotificaciones: () -> Unit,
     alAbrirPerfil: () -> Unit
 ) {
@@ -158,13 +182,12 @@ private fun EncabezadoInicio(
                     top = 14.dp
                 )
         ) {
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-
-                // Notificaciones
                 Box {
                     Icon(
                         imageVector = Icons.Default.NotificationsNone,
@@ -172,23 +195,26 @@ private fun EncabezadoInicio(
                         tint = Color.White,
                         modifier = Modifier
                             .size(30.dp)
-                            .clickable(onClick = alAbrirNotificaciones)
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .align(Alignment.TopEnd)
-                            .background(
-                                Color(0xFFFF7956),
-                                CircleShape
+                            .clickable(
+                                onClick = alAbrirNotificaciones
                             )
                     )
+
+                    if (tieneNotificaciones) {
+                        Box(
+                            modifier = Modifier
+                                .size(9.dp)
+                                .align(Alignment.TopEnd)
+                                .background(
+                                    Color(0xFFFF7956),
+                                    CircleShape
+                                )
+                        )
+                    }
                 }
 
                 Spacer(Modifier.width(22.dp))
 
-                // Avatar
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -205,8 +231,10 @@ private fun EncabezadoInicio(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = nombre.firstOrNull()
-                            ?.uppercaseChar()?.toString() ?: "?",
+                        text = nombre
+                            ?.firstOrNull()
+                            ?.uppercaseChar()
+                            ?.toString() ?: "?",
                         color = Color.White,
                         fontSize = 26.sp,
                         fontWeight = FontWeight.Medium
@@ -217,25 +245,31 @@ private fun EncabezadoInicio(
             Spacer(Modifier.height(12.dp))
 
             Text(
-                text = "Hola, $nombre",
+                text = if (nombre.isNullOrBlank()) {
+                    "¡Bienvenido!"
+                } else {
+                    "Hola, $nombre"
+                },
                 color = Color.White,
                 fontSize = 28.sp,
                 fontWeight = FontWeight.SemiBold
             )
 
-            Spacer(Modifier.height(2.dp))
+            if (!idUsuario.isNullOrBlank()) {
+                Spacer(Modifier.height(2.dp))
 
-            Text(
-                text = "ID: $idUsuario",
-                color = Color(0xFFE0EDFF),
-                fontSize = 17.sp
-            )
+                Text(
+                    text = "ID: $idUsuario",
+                    color = Color(0xFFE0EDFF),
+                    fontSize = 17.sp
+                )
+            }
         }
     }
 }
 
 // ==========================================
-// ONDAS DECORATIVAS
+// ONDAS DEL ENCABEZADO
 // ==========================================
 
 @Composable
@@ -302,11 +336,12 @@ private fun OndasEncabezado() {
 }
 
 // ==========================================
-// CUATRO TARJETAS
+// TARJETAS DE INICIO
 // ==========================================
 
 @Composable
 private fun FilaTarjetasInicio(
+    datos: DatosInicio,
     alAbrirHistorial: () -> Unit,
     alAbrirInventario: () -> Unit
 ) {
@@ -316,10 +351,11 @@ private fun FilaTarjetasInicio(
             .padding(horizontal = 10.dp, vertical = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
+
         TarjetaResumen(
             titulo = "Ventas de hoy",
-            cantidad = "$1,290.00",
-            porcentaje = "10% vs ayer",
+            cantidad = datos.ventasHoy,
+            porcentaje = datos.variacionVentas,
             colorPrincipal = AzulPrincipal,
             icono = {
                 Icon(
@@ -332,8 +368,8 @@ private fun FilaTarjetasInicio(
 
         TarjetaResumen(
             titulo = "Ganancia estimada",
-            cantidad = "$412.00",
-            porcentaje = "9% vs ayer",
+            cantidad = datos.gananciaEstimada,
+            porcentaje = datos.variacionGanancia,
             colorPrincipal = Verde,
             icono = {
                 Icon(
@@ -383,8 +419,8 @@ private fun FilaTarjetasInicio(
 @Composable
 private fun TarjetaResumen(
     titulo: String,
-    cantidad: String,
-    porcentaje: String,
+    cantidad: String?,
+    porcentaje: String?,
     colorPrincipal: Color,
     icono: @Composable () -> Unit,
     modifier: Modifier = Modifier
@@ -403,6 +439,7 @@ private fun TarjetaResumen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
+
             Box(
                 modifier = Modifier
                     .size(48.dp)
@@ -428,26 +465,34 @@ private fun TarjetaResumen(
             )
 
             Text(
-                text = cantidad,
-                fontSize = 16.sp,
+                text = cantidad
+                    ?.takeIf { it.isNotBlank() }
+                    ?: "Sin datos",
+                fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
-                color = colorPrincipal,
+                color = if (cantidad.isNullOrBlank()) {
+                    GrisTexto
+                } else {
+                    colorPrincipal
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
-            Text(
-                text = "↑ $porcentaje",
-                fontSize = 10.sp,
-                color = Verde,
-                textAlign = TextAlign.Center
-            )
+            if (!porcentaje.isNullOrBlank()) {
+                Text(
+                    text = porcentaje,
+                    fontSize = 10.sp,
+                    color = Verde,
+                    textAlign = TextAlign.Center
+                )
+            }
         }
     }
 }
 
 // ==========================================
-// TARJETA ACCESO
+// TARJETA DE ACCESO
 // ==========================================
 
 @Composable
@@ -474,6 +519,7 @@ private fun TarjetaAcceso(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween
         ) {
+
             Box(
                 modifier = Modifier
                     .size(48.dp)
@@ -529,6 +575,7 @@ private fun TarjetaAcceso(
 
 @Composable
 private fun ActividadReciente(
+    actividades: List<ActividadInicio>,
     alVerTodas: () -> Unit,
     alAbrirActividad: (Int) -> Unit
 ) {
@@ -537,6 +584,7 @@ private fun ActividadReciente(
             .fillMaxWidth()
             .padding(horizontal = 12.dp)
     ) {
+
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -551,12 +599,16 @@ private fun ActividadReciente(
                 fontWeight = FontWeight.Bold
             )
 
-            Text(
-                text = "Ver todas",
-                color = AzulPrincipal,
-                fontSize = 15.sp,
-                modifier = Modifier.clickable(onClick = alVerTodas)
-            )
+            if (actividades.isNotEmpty()) {
+                Text(
+                    text = "Ver todas",
+                    color = AzulPrincipal,
+                    fontSize = 15.sp,
+                    modifier = Modifier.clickable(
+                        onClick = alVerTodas
+                    )
+                )
+            }
         }
 
         Surface(
@@ -566,111 +618,112 @@ private fun ActividadReciente(
             border = BorderStroke(1.dp, BordeTarjeta),
             shadowElevation = 3.dp
         ) {
-            Column {
-                FilaActividad(
-                    titulo = "Venta de combo registrada · Outfit completo",
-                    fecha = "Hoy, 10:12 AM",
-                    valor = "+$950.00",
-                    colorValor = Verde,
-                    colorIcono = Verde,
-                    fondoIcono = Color(0xFFE5F8EF),
-                    icono = {
-                        Icon(
-                            Icons.Default.CardGiftcard,
-                            contentDescription = null
+
+            if (actividades.isEmpty()) {
+                EstadoVacioActividad()
+            } else {
+                Column {
+                    actividades.forEachIndexed { indice, actividad ->
+                        if (indice > 0) {
+                            HorizontalDivider(
+                                color = BordeTarjeta,
+                                thickness = 1.dp
+                            )
+                        }
+
+                        FilaActividad(
+                            actividad = actividad,
+                            alHacerClick = {
+                                alAbrirActividad(actividad.id)
+                            }
                         )
-                    },
-                    alHacerClick = { alAbrirActividad(1) }
-                )
-
-                HorizontalDivider(
-                    color = BordeTarjeta,
-                    thickness = 1.dp
-                )
-
-                FilaActividad(
-                    titulo = "Nueva venta de Ana",
-                    fecha = "Hoy, 9:40 AM",
-                    valor = "+$230.00",
-                    colorValor = Verde,
-                    colorIcono = AzulPrincipal,
-                    fondoIcono = Color(0xFFEAF3FF),
-                    icono = {
-                        Icon(
-                            Icons.Default.Person,
-                            contentDescription = null
-                        )
-                    },
-                    alHacerClick = { alAbrirActividad(2) }
-                )
-
-                HorizontalDivider(
-                    color = BordeTarjeta,
-                    thickness = 1.dp
-                )
-
-                FilaActividad(
-                    titulo = "Inventario actualizado · Collares",
-                    fecha = "Hoy, 8:55 AM",
-                    valor = "-2 unidades",
-                    colorValor = AzulPrincipal,
-                    colorIcono = Coral,
-                    fondoIcono = Color(0xFFFFF0EB),
-                    icono = {
-                        Icon(
-                            Icons.Default.Inventory2,
-                            contentDescription = null
-                        )
-                    },
-                    alHacerClick = { alAbrirActividad(3) }
-                )
+                    }
+                }
             }
         }
     }
 }
 
 // ==========================================
-// FILA DE ACTIVIDAD
+// ESTADO VACIO DE ACTIVIDAD
+// ==========================================
+
+@Composable
+private fun EstadoVacioActividad() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Inventory2,
+            contentDescription = null,
+            tint = GrisTexto,
+            modifier = Modifier.size(36.dp)
+        )
+
+        Text(
+            text = "Sin actividad reciente",
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = AzulTexto
+        )
+
+        Text(
+            text = "Las operaciones registradas aparecerán aquí.",
+            fontSize = 13.sp,
+            color = GrisTexto,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+// ==========================================
+// FILA DE ACTIVIDAD REAL
 // ==========================================
 
 @Composable
 private fun FilaActividad(
-    titulo: String,
-    fecha: String,
-    valor: String,
-    colorValor: Color,
-    colorIcono: Color,
-    fondoIcono: Color,
-    icono: @Composable () -> Unit,
+    actividad: ActividadInicio,
     alHacerClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = alHacerClick)
-            .padding(horizontal = 10.dp, vertical = 12.dp),
+            .padding(
+                horizontal = 10.dp,
+                vertical = 12.dp
+            ),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
+
         Box(
             modifier = Modifier
                 .size(45.dp)
-                .background(fondoIcono, CircleShape),
+                .background(
+                    Color(0xFFEAF3FF),
+                    CircleShape
+                ),
             contentAlignment = Alignment.Center
         ) {
-            CompositionLocalProvider(
-                LocalContentColor provides colorIcono
-            ) {
-                icono()
-            }
+            Icon(
+                imageVector = Icons.Default.Inventory2,
+                contentDescription = null,
+                tint = AzulPrincipal
+            )
         }
 
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+
             Text(
-                text = titulo,
+                text = actividad.titulo,
                 fontSize = 13.sp,
                 lineHeight = 16.sp,
                 fontWeight = FontWeight.Medium,
@@ -680,17 +733,17 @@ private fun FilaActividad(
             )
 
             Text(
-                text = fecha,
+                text = actividad.fecha,
                 fontSize = 12.sp,
                 color = GrisTexto
             )
         }
 
         Text(
-            text = valor,
+            text = actividad.valor,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
-            color = colorValor,
+            color = AzulPrincipal,
             maxLines = 2,
             textAlign = TextAlign.End
         )
@@ -705,48 +758,66 @@ private fun FilaActividad(
 }
 
 // ==========================================
-// INDICADOR REALIZAR VENTA
+// INDICADOR PARA REALIZAR UNA VENTA
 // ==========================================
 
 @Composable
 private fun IndicadorRealizarVenta(
     alRealizarVenta: () -> Unit
 ) {
-    val density = LocalDensity.current
-    val umbralDeslizamiento = with(density) { 65.dp.toPx() }
-
-    var desplazamiento by remember {
-        mutableFloatStateOf(0f)
+    val densidad = LocalDensity.current
+    val umbral = with(densidad) {
+        65.dp.toPx()
     }
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .height(210.dp)
-            .pointerInput(umbralDeslizamiento) {
-                detectVerticalDragGestures(
-                    onDragStart = {
-                        desplazamiento = 0f
-                    },
-                    onVerticalDrag = { change, dragAmount ->
-                        change.consume()
-                        desplazamiento += dragAmount
-                    },
-                    onDragEnd = {
-                        if (desplazamiento < -umbralDeslizamiento) {
+
+            // Permite abrir Ventas tocando el indicador.
+            .clickable(
+                onClick = alRealizarVenta
+            )
+
+            // Detecta el movimiento hacia arriba
+            // desde la propia zona del indicador.
+            .pointerInput(alRealizarVenta, umbral) {
+                awaitEachGesture {
+                    val inicio = awaitFirstDown(
+                        requireUnconsumed = false
+                    )
+
+                    var desplazamiento = 0f
+                    var activo = true
+
+                    while (activo) {
+                        val evento = awaitPointerEvent(
+                            PointerEventPass.Initial
+                        )
+
+                        val cambio = evento.changes
+                            .firstOrNull {
+                                it.id == inicio.id
+                            } ?: break
+
+                        desplazamiento +=
+                            cambio.positionChange().y
+
+                        if (desplazamiento <= -umbral) {
+                            cambio.consume()
                             alRealizarVenta()
+                            break
                         }
-                        desplazamiento = 0f
-                    },
-                    onDragCancel = {
-                        desplazamiento = 0f
+
+                        activo = cambio.pressed
                     }
-                )
-            }
-            .clickable(onClick = alRealizarVenta),
+                }
+            },
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
+
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy((-18).dp)
