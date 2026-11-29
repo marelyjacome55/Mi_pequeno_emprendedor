@@ -1,38 +1,63 @@
+
 package com.example.mi_pequeno_emprendedor
 
 import android.os.Bundle
+
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+
+import androidx.lifecycle.ViewModelProvider
+
 import com.example.mi_pequeno_emprendedor.data.auth.AuthRepository
+
 import com.example.mi_pequeno_emprendedor.feature.chat.presentation.screens.ChatConversacionScreen
 import com.example.mi_pequeno_emprendedor.feature.chat.presentation.screens.ColaboracionesScreen
+
 import com.example.mi_pequeno_emprendedor.feature.configuracion.presentation.screens.*
+
+import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.screens.InventarioScreen
+import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.screens.CarpetaScreen
+import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.screens.DetalleProductoScreen
+import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.viewmodel.InventarioViewModel
+import com.example.mi_pequeno_emprendedor.feature.historial.presentation.screens.HistorialScreen
+
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
 import com.example.mi_pequeno_emprendedor.ui.inicio.InicioScreen
 import com.example.mi_pequeno_emprendedor.ui.login.LoginScreen
 import com.example.mi_pequeno_emprendedor.ui.registro.RegistroScreen
 import com.example.mi_pequeno_emprendedor.ui.venta.VentaScreen
 import com.example.mi_pequeno_emprendedor.ui.theme.Mi_pequeno_emprendedorTheme
+
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         enableEdgeToEdge()
+
+        // Un mismo ViewModel para Inventario,
+        // Carpetas, Detalle e Historial.
+        val inventarioViewModel = ViewModelProvider(this)[
+            InventarioViewModel::class.java
+        ]
 
         setContent {
             Mi_pequeno_emprendedorTheme {
@@ -44,7 +69,7 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
 
                 // =====================================
-                // NAVEGACIÓN DE AUTENTICACIÓN
+                // AUTENTICACIÓN
                 // =====================================
 
                 var pantallaActual by remember {
@@ -56,7 +81,7 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // =====================================
-                // ESTADOS DE LA APLICACIÓN
+                // ESTADOS DE LA APLICACIÓN EXISTENTE
                 // =====================================
 
                 var seccionActual by remember {
@@ -80,7 +105,31 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // =====================================
-                // COMPROBAR SESIÓN AL ABRIR LA APP
+                // NUEVA NAVEGACIÓN DE INVENTARIO
+                // =====================================
+
+                // null significa que no se está
+                // mostrando una pantalla de inventario.
+                var pantallaInventario by remember {
+                    mutableStateOf<String?>(null)
+                }
+
+                var carpetaSeleccionada by remember {
+                    mutableStateOf("")
+                }
+
+                var productoSeleccionadoId by remember {
+                    mutableIntStateOf(0)
+                }
+
+                // Permite volver al lugar correcto
+                // desde el detalle de un producto.
+                var origenDetalle by remember {
+                    mutableStateOf("carpeta")
+                }
+
+                // =====================================
+                // COMPROBAR SESIÓN
                 // =====================================
 
                 LaunchedEffect(Unit) {
@@ -97,11 +146,25 @@ class MainActivity : ComponentActivity() {
                     cargandoSesion = false
                 }
 
+                // Botón físico Atrás de Android.
+                BackHandler(
+                    enabled =
+                        pantallaActual == "app" &&
+                                pantallaInventario != null
+                ) {
+                    pantallaInventario = when (pantallaInventario) {
+                        "detalle" -> origenDetalle
+                        "carpeta" -> "inventario"
+                        "inventario" -> null
+                        "historial" -> null
+                        else -> null
+                    }
+                }
+
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = Color.White
                 ) {
-
                     when {
 
                         // =====================================
@@ -109,7 +172,6 @@ class MainActivity : ComponentActivity() {
                         // =====================================
 
                         cargandoSesion -> {
-
                             Box(
                                 modifier = Modifier.fillMaxSize(),
                                 contentAlignment = Alignment.Center
@@ -125,14 +187,13 @@ class MainActivity : ComponentActivity() {
                         // =====================================
 
                         pantallaActual == "login" -> {
-
                             LoginScreen(
                                 onIniciado = {
                                     pantallaActual = "app"
                                     seccionActual = "Inicio"
                                     mostrandoVenta = false
+                                    pantallaInventario = null
                                 },
-
                                 onRegistrarse = {
                                     pantallaActual = "registro"
                                 }
@@ -144,12 +205,12 @@ class MainActivity : ComponentActivity() {
                         // =====================================
 
                         pantallaActual == "registro" -> {
-
                             RegistroScreen(
                                 onRegistrado = {
                                     pantallaActual = "app"
                                     seccionActual = "Inicio"
                                     mostrandoVenta = false
+                                    pantallaInventario = null
                                 }
                             )
                         }
@@ -166,11 +227,10 @@ class MainActivity : ComponentActivity() {
                             when {
 
                                 // =====================================
-                                // CALCULADORA DE VENTAS
+                                // VENTAS DE FERNANDO
                                 // =====================================
 
                                 mostrandoVenta -> {
-
                                     VentaScreen(
                                         onCerrar = {
                                             mostrandoVenta = false
@@ -179,11 +239,108 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 // =====================================
-                                // CONVERSACIÓN
+                                // NUEVO: INVENTARIO
+                                // =====================================
+
+                                pantallaInventario == "inventario" -> {
+                                    InventarioScreen(
+                                        inventarioViewModel =
+                                            inventarioViewModel,
+
+                                        alAbrirCarpeta = { nombre ->
+                                            carpetaSeleccionada = nombre
+                                            pantallaInventario = "carpeta"
+                                        },
+
+                                        alCambiarSeccion = { seccion ->
+                                            pantallaInventario = null
+                                            seccionActual = seccion
+                                        }
+                                    )
+                                }
+
+                                // =====================================
+                                // NUEVO: CARPETA
+                                // =====================================
+
+                                pantallaInventario == "carpeta" -> {
+                                    CarpetaScreen(
+                                        nombreCarpeta = carpetaSeleccionada,
+
+                                        inventarioViewModel =
+                                            inventarioViewModel,
+
+                                        alVolver = {
+                                            pantallaInventario = "inventario"
+                                        },
+
+                                        alAbrirProducto = { id ->
+                                            productoSeleccionadoId = id
+                                            origenDetalle = "carpeta"
+                                            pantallaInventario = "detalle"
+                                        },
+
+                                        alCambiarSeccion = { seccion ->
+                                            pantallaInventario = null
+                                            seccionActual = seccion
+                                        }
+                                    )
+                                }
+
+                                // =====================================
+                                // NUEVO: HISTORIAL
+                                // =====================================
+
+                                pantallaInventario == "historial" -> {
+                                    HistorialScreen(
+                                        inventarioViewModel =
+                                            inventarioViewModel,
+
+                                        alVolver = {
+                                            pantallaInventario = null
+                                            seccionActual = "Inicio"
+                                        },
+
+                                        alAbrirProducto = { id ->
+                                            productoSeleccionadoId = id
+                                            origenDetalle = "historial"
+                                            pantallaInventario = "detalle"
+                                        },
+
+                                        alCambiarSeccion = { seccion ->
+                                            pantallaInventario = null
+                                            seccionActual = seccion
+                                        }
+                                    )
+                                }
+
+                                // =====================================
+                                // NUEVO: DETALLE DE PRODUCTO
+                                // =====================================
+
+                                pantallaInventario == "detalle" -> {
+                                    DetalleProductoScreen(
+                                        productoId = productoSeleccionadoId,
+
+                                        inventarioViewModel =
+                                            inventarioViewModel,
+
+                                        alVolver = {
+                                            pantallaInventario = origenDetalle
+                                        },
+
+                                        alCambiarSeccion = { seccion ->
+                                            pantallaInventario = null
+                                            seccionActual = seccion
+                                        }
+                                    )
+                                }
+
+                                // =====================================
+                                // CHATS DE LYN
                                 // =====================================
 
                                 chatActual != null -> {
-
                                     ChatConversacionScreen(
                                         chatId = chatActual.first,
                                         nombreChat = chatActual.second,
@@ -196,30 +353,30 @@ class MainActivity : ComponentActivity() {
                                             chatSeleccionado = null
                                         },
 
-                                        fijado = chatActual.first in chatsFijados,
+                                        fijado =
+                                            chatActual.first in chatsFijados,
 
                                         alCambiarAnclaje = { nuevoEstado ->
-
                                             chatsFijados =
                                                 if (nuevoEstado) {
-                                                    chatsFijados + chatActual.first
+                                                    chatsFijados +
+                                                            chatActual.first
                                                 } else {
-                                                    chatsFijados - chatActual.first
+                                                    chatsFijados -
+                                                            chatActual.first
                                                 }
                                         }
                                     )
                                 }
 
                                 // =====================================
-                                // PANTALLAS SECUNDARIAS DE CONFIGURACIÓN
+                                // CONFIGURACIÓN SECUNDARIA
                                 // =====================================
 
                                 opcionActual != null -> {
-
                                     when (opcionActual) {
 
                                         "Datos personales" -> {
-
                                             DatosPersonalesScreen(
                                                 alVolver = {
                                                     opcionConfiguracion = null
@@ -232,7 +389,6 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                         "Información del negocio" -> {
-
                                             InformacionNegocioScreen(
                                                 alVolver = {
                                                     opcionConfiguracion = null
@@ -245,7 +401,6 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                         "Seguridad" -> {
-
                                             SeguridadScreen(
                                                 alVolver = {
                                                     opcionConfiguracion = null
@@ -258,7 +413,6 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                         "Notificaciones" -> {
-
                                             NotificacionesScreen(
                                                 alVolver = {
                                                     opcionConfiguracion = null
@@ -271,7 +425,6 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                         "Ayuda y soporte" -> {
-
                                             AyudaSoporteScreen(
                                                 alVolver = {
                                                     opcionConfiguracion = null
@@ -280,7 +433,6 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                         "Términos y privacidad" -> {
-
                                             TerminosPrivacidadScreen(
                                                 alVolver = {
                                                     opcionConfiguracion = null
@@ -289,7 +441,6 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                         else -> {
-
                                             PantallaOpcionConfiguracion(
                                                 titulo = opcionActual,
                                                 alVolver = {
@@ -301,59 +452,69 @@ class MainActivity : ComponentActivity() {
                                 }
 
                                 // =====================================
-                                // SECCIONES PRINCIPALES
+                                // SECCIONES PRINCIPALES DEL EQUIPO
                                 // =====================================
 
                                 else -> {
-
                                     when (seccionActual) {
 
                                         "Configuracion", "Perfil" -> {
-
                                             ConfiguracionScreen(
                                                 alCambiarSeccion = { seccion ->
                                                     seccionActual = seccion
                                                 },
 
                                                 alAbrirOpcion = { opcion ->
-
-                                                    if (opcion == "Cerrar sesión confirmada") {
-
+                                                    if (
+                                                        opcion ==
+                                                        "Cerrar sesión confirmada"
+                                                    ) {
                                                         scope.launch {
                                                             try {
-                                                                repositorioAuth.cerrarSesion()
+                                                                repositorioAuth
+                                                                    .cerrarSesion()
 
-                                                                chatSeleccionado = null
-                                                                opcionConfiguracion = null
-                                                                mostrandoVenta = false
-                                                                seccionActual = "Inicio"
+                                                                chatSeleccionado =
+                                                                    null
+                                                                opcionConfiguracion =
+                                                                    null
+                                                                mostrandoVenta =
+                                                                    false
+                                                                pantallaInventario =
+                                                                    null
+                                                                seccionActual =
+                                                                    "Inicio"
 
-                                                                pantallaActual = "login"
+                                                                pantallaActual =
+                                                                    "login"
 
-                                                            } catch (e: Exception) {
-                                                                // Si falla el cierre de sesión,
-                                                                // permanecemos en la aplicación.
+                                                            } catch (
+                                                                e: Exception
+                                                            ) {
+                                                                // Permanecer en la app
+                                                                // si falla el cierre.
                                                             }
                                                         }
-
                                                     } else {
-                                                        opcionConfiguracion = opcion
+                                                        opcionConfiguracion =
+                                                            opcion
                                                     }
                                                 }
                                             )
                                         }
 
                                         "Colaboraciones" -> {
-
                                             ColaboracionesScreen(
-
                                                 alAbrirChat = { id, nombre ->
-                                                    chatSeleccionado = id to nombre
+                                                    chatSeleccionado =
+                                                        id to nombre
                                                 },
 
-                                                chatsFijadosIniciales = chatsFijados,
+                                                chatsFijadosIniciales =
+                                                    chatsFijados,
 
-                                                alCambiarAnclaje = { id, fijado ->
+                                                alCambiarAnclaje = {
+                                                        id, fijado ->
 
                                                     chatsFijados =
                                                         if (fijado) {
@@ -370,11 +531,21 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                         "Inicio" -> {
-
                                             InicioScreen(
                                                 alRealizarVenta = {
                                                     mostrandoVenta = true
                                                 },
+
+                                                alAbrirInventario = {
+                                                    pantallaInventario =
+                                                        "inventario"
+                                                },
+
+                                                alAbrirHistorial = {
+                                                    pantallaInventario =
+                                                        "historial"
+                                                },
+
                                                 alCambiarSeccion = { seccion ->
                                                     seccionActual = seccion
                                                 }
@@ -382,9 +553,9 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                         "Estadísticas" -> {
-
                                             PantallaProvisional(
-                                                titulo = "Estadísticas avanzadas",
+                                                titulo =
+                                                    "Estadísticas avanzadas",
                                                 seccion = "Estadísticas",
                                                 alCambiarSeccion = { seccion ->
                                                     seccionActual = seccion
@@ -393,7 +564,6 @@ class MainActivity : ComponentActivity() {
                                         }
 
                                         else -> {
-
                                             ConfiguracionScreen(
                                                 alCambiarSeccion = { seccion ->
                                                     seccionActual = seccion
@@ -412,7 +582,7 @@ class MainActivity : ComponentActivity() {
 }
 
 // =====================================
-// PANTALLA PROVISIONAL
+// PANTALLA PROVISIONAL ORIGINAL
 // =====================================
 
 @Composable
@@ -439,6 +609,7 @@ private fun PantallaProvisional(
                 color = Color(0xFF0057CE)
             )
         }
+
         NavegacionInferior(
             seccionSeleccionada = seccion,
             alCambiarSeccion = alCambiarSeccion
@@ -447,7 +618,7 @@ private fun PantallaProvisional(
 }
 
 // =====================================
-// PANTALLAS SECUNDARIAS DE CONFIGURACIÓN
+// PANTALLA SECUNDARIA ORIGINAL
 // =====================================
 
 @Composable
@@ -460,16 +631,17 @@ private fun PantallaOpcionConfiguracion(
             .fillMaxSize()
             .background(Color.White)
     ) {
-
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color(0xFF0057CE))
                 .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .padding(
+                    horizontal = 12.dp,
+                    vertical = 12.dp
+                ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-
             IconButton(onClick = alVolver) {
                 Icon(
                     imageVector = Icons.Default.ArrowBack,
