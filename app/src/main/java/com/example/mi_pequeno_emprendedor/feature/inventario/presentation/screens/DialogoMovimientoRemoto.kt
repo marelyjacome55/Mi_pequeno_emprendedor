@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.example.mi_pequeno_emprendedor.feature.inventario.domain.model.Producto
 import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.viewmodel.InventarioViewModel
 import kotlinx.coroutines.launch
@@ -37,6 +38,8 @@ fun DialogoMovimientoRemoto(
             (tipo == "Entrada" || cantidad <= seleccionado.existencias)
 
     AlertDialog(
+        properties = DialogProperties(decorFitsSystemWindows = false),
+        modifier = Modifier.imePadding(),
         onDismissRequest = {
             if (!inventarioViewModel.realizandoMovimiento) {
                 alCerrar()

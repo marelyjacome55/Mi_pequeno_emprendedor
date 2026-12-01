@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -102,6 +101,7 @@ fun VentaScreen(onCerrar: () -> Unit = {}, viewModel: VentaViewModel = viewModel
     var montoRecibidoCentavos by remember { mutableStateOf<Int?>(null) }
     var mostrarExito by rememberSaveable { mutableStateOf(false) }
     var mostrarError by rememberSaveable { mutableStateOf(false) }
+    var mostrarSeleccionados by rememberSaveable { mutableStateOf(false) }
     val focoBusqueda = remember { FocusRequester() }
     val teclado = LocalSoftwareKeyboardController.current
     val cantidades = remember { mutableStateMapOf<Long, Int>() }
@@ -289,63 +289,42 @@ fun VentaScreen(onCerrar: () -> Unit = {}, viewModel: VentaViewModel = viewModel
             }
         }
 
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    "Productos seleccionados",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = AzulTexto
-                )
-                Spacer(Modifier.width(6.dp))
-                IconoInfo()
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    "1 toque resta 1 · Mantener elimina todo",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = TextoSecundario,
-                    maxLines = 2,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Spacer(Modifier.height(8.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (cantidades.isEmpty()) {
+            Button(
+                onClick = { mostrarSeleccionados = true },
+                enabled = cantidades.isNotEmpty(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = AzulEtiqueta,
+                    contentColor = AzulTexto,
+                    disabledContainerColor = AzulEtiqueta.copy(alpha = 0.6f),
+                    disabledContentColor = AzulTexto.copy(alpha = 0.4f)
+                ),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.weight(1f)
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        "Aún no hay productos",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextoSecundario,
-                        modifier = Modifier.weight(1f)
+                        "Ver seleccionados",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
                     )
-                } else {
-                    LazyRow(
-                        modifier = Modifier.weight(1f),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        cantidades.forEach { (id, cantidad) ->
-                            val producto = db.productos.find { it.id == id } ?: return@forEach
-                            item {
-                                ChipSeleccionado(
-                                    producto = producto,
-                                    cantidad = cantidad,
-                                    onRestar = {
-                                        val actual = cantidades[producto.id] ?: 0
-                                        if (actual <= 1) cantidades.remove(producto.id)
-                                        else cantidades[producto.id] = actual - 1
-                                    },
-                                    onEliminar = { cantidades.remove(producto.id) }
-                                )
-                            }
-                        }
-                    }
+                    Text(
+                        cantidades.values.sum().toString(),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = AzulBotones
+                    )
                 }
-                Spacer(Modifier.width(8.dp))
-                TarjetaTotal(total)
             }
+            Spacer(Modifier.width(8.dp))
+            TarjetaTotal(total)
         }
 
         if (mostrarMetodoPago) {
@@ -510,6 +489,19 @@ fun VentaScreen(onCerrar: () -> Unit = {}, viewModel: VentaViewModel = viewModel
         )
     }
 
+    if (mostrarSeleccionados) {
+        DialogoProductosSeleccionados(
+            cantidades = cantidades,
+            productos = db.productos,
+            onRestar = { id ->
+                val actual = cantidades[id] ?: 0
+                if (actual <= 1) cantidades.remove(id) else cantidades[id] = actual - 1
+            },
+            onEliminar = { id -> cantidades.remove(id) },
+            onCerrar = { mostrarSeleccionados = false }
+        )
+    }
+
     if (mostrarTicket) {
         TicketDialog(
             items = cantidades.entries.mapNotNull { (id, cantidad) ->
@@ -647,65 +639,6 @@ private fun TarjetaProducto(
                 producto.detalle,
                 style = MaterialTheme.typography.bodySmall,
                 color = TextoSecundario
-            )
-        }
-    }
-}
-
-@Composable
-private fun ChipSeleccionado(
-    producto: ProductoVenta,
-    cantidad: Int,
-    onRestar: () -> Unit,
-    onEliminar: () -> Unit
-) {
-    Box {
-        Surface(
-            shape = RoundedCornerShape(12.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, BordeCampo),
-            modifier = Modifier.combinedClickable(
-                onClick = onRestar,
-                onLongClick = onEliminar
-            )
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Inicial(producto.nombre, 40.dp)
-                Spacer(Modifier.width(8.dp))
-                Column {
-                    Text(
-                        producto.nombre,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = AzulTexto,
-                        maxLines = 1
-                    )
-                    Text(
-                        producto.detalle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextoSecundario,
-                        maxLines = 1
-                    )
-                }
-                Spacer(Modifier.width(24.dp))
-            }
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 6.dp, end = 6.dp)
-                .size(22.dp)
-                .background(RojoTexto, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                cantidad.toString(),
-                color = Color.White,
-                style = MaterialTheme.typography.labelSmall,
-                fontWeight = FontWeight.Bold
             )
         }
     }
