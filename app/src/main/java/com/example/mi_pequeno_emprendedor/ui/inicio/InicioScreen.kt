@@ -1,9 +1,9 @@
 
 package com.example.mi_pequeno_emprendedor.ui.inicio
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 import com.example.mi_pequeno_emprendedor.core.supabase.SupabaseConfig
+import com.example.mi_pequeno_emprendedor.data.inicio.ResumenInicioRepository
+import com.example.mi_pequeno_emprendedor.data.inicio.ResumenVentasHoy
 import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.HistorialRepository
 import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.RegistroHistorial
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
@@ -44,6 +46,9 @@ import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+
+import java.text.NumberFormat
+import java.util.Locale
 
 private val AzulPrincipal = Color(0xFF245DD1)
 private val AzulOscuro = Color(0xFF1746AF)
@@ -59,7 +64,10 @@ fun InicioScreen(
     alAbrirHistorial: () -> Unit = {}
 ) {
 
-    // Nombre real de la cuenta registrada en Supabase.
+    // =====================================
+    // USUARIO AUTENTICADO
+    // =====================================
+
     val nombreUsuario = remember {
         SupabaseConfig.client.auth.currentUserOrNull()
             ?.userMetadata
@@ -77,7 +85,11 @@ fun InicioScreen(
         ?.toString()
         ?: "E"
 
-    val repositorio = remember {
+    // =====================================
+    // ACTIVIDADES RECIENTES
+    // =====================================
+
+    val historialRepository = remember {
         HistorialRepository()
     }
 
@@ -85,25 +97,24 @@ fun InicioScreen(
         mutableStateOf<List<RegistroHistorial>>(emptyList())
     }
 
-    var cargando by remember {
+    var cargandoHistorial by remember {
         mutableStateOf(true)
     }
 
-    var error by remember {
+    var errorHistorial by remember {
         mutableStateOf(false)
     }
 
-    var recarga by remember {
+    var recargaHistorial by remember {
         mutableIntStateOf(0)
     }
 
-    // Cargar movimientos reales del usuario.
-    LaunchedEffect(repositorio, recarga) {
-        cargando = true
-        error = false
+    LaunchedEffect(historialRepository, recargaHistorial) {
+        cargandoHistorial = true
+        errorHistorial = false
 
         try {
-            actividades = repositorio.obtenerHistorial()
+            actividades = historialRepository.obtenerHistorial()
                 .sortedWith(
                     compareByDescending<RegistroHistorial> {
                         it.fecha
@@ -122,12 +133,87 @@ fun InicioScreen(
                 "Error cargando actividades recientes",
                 e
             )
-            error = true
+
+            errorHistorial = true
 
         } finally {
-            cargando = false
+            cargandoHistorial = false
         }
     }
+
+    // =====================================
+    // RESUMEN DE VENTAS DEL DÍA
+    // =====================================
+
+    val resumenRepository = remember {
+        ResumenInicioRepository()
+    }
+
+    var resumenHoy by remember {
+        mutableStateOf<ResumenVentasHoy?>(null)
+    }
+
+    var cargandoResumen by remember {
+        mutableStateOf(true)
+    }
+
+    var errorResumen by remember {
+        mutableStateOf(false)
+    }
+
+    LaunchedEffect(resumenRepository) {
+        cargandoResumen = true
+        errorResumen = false
+
+        try {
+            resumenHoy = resumenRepository.obtenerResumenHoy()
+
+        } catch (e: CancellationException) {
+            throw e
+
+        } catch (e: Exception) {
+            android.util.Log.e(
+                "InicioScreen",
+                "Error cargando resumen de ventas",
+                e
+            )
+
+            errorResumen = true
+            resumenHoy = null
+
+        } finally {
+            cargandoResumen = false
+        }
+    }
+
+    val formatoMoneda = remember {
+        NumberFormat.getCurrencyInstance(
+            Locale("es", "MX")
+        )
+    }
+
+    val ventasHoyTexto = when {
+        cargandoResumen -> "..."
+        errorResumen || resumenHoy == null -> "Sin datos"
+        else -> formatoMoneda.format(
+            resumenHoy!!.total_ventas_centavos / 100.0
+        )
+    }
+
+    val gananciaHoyTexto = when {
+        cargandoResumen -> "..."
+        errorResumen || resumenHoy == null -> "Sin datos"
+        resumenHoy!!.ganancia_estimada_centavos == null ->
+            "Sin costo"
+
+        else -> formatoMoneda.format(
+            resumenHoy!!.ganancia_estimada_centavos!! / 100.0
+        )
+    }
+
+    // =====================================
+    // INTERFAZ PRINCIPAL
+    // =====================================
 
     Column(
         modifier = Modifier
@@ -135,7 +221,6 @@ fun InicioScreen(
             .background(Color.White)
     ) {
 
-        // CONTENIDO DESPLAZABLE
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -143,7 +228,7 @@ fun InicioScreen(
         ) {
 
             // =====================================
-            // ENCABEZADO
+            // ENCABEZADO AZUL
             // =====================================
 
             Box(
@@ -167,8 +252,12 @@ fun InicioScreen(
                         .height(115.dp)
                         .align(Alignment.BottomCenter)
                 ) {
+
                     val onda1 = Path().apply {
-                        moveTo(0f, size.height * 0.46f)
+                        moveTo(
+                            0f,
+                            size.height * 0.46f
+                        )
 
                         quadraticBezierTo(
                             size.width * 0.18f,
@@ -191,8 +280,16 @@ fun InicioScreen(
                             size.height * 0.28f
                         )
 
-                        lineTo(size.width, size.height)
-                        lineTo(0f, size.height)
+                        lineTo(
+                            size.width,
+                            size.height
+                        )
+
+                        lineTo(
+                            0f,
+                            size.height
+                        )
+
                         close()
                     }
 
@@ -203,7 +300,10 @@ fun InicioScreen(
                     )
 
                     val onda2 = Path().apply {
-                        moveTo(0f, size.height * 0.75f)
+                        moveTo(
+                            0f,
+                            size.height * 0.75f
+                        )
 
                         quadraticBezierTo(
                             size.width * 0.15f,
@@ -226,8 +326,16 @@ fun InicioScreen(
                             size.height * 0.78f
                         )
 
-                        lineTo(size.width, size.height)
-                        lineTo(0f, size.height)
+                        lineTo(
+                            size.width,
+                            size.height
+                        )
+
+                        lineTo(
+                            0f,
+                            size.height
+                        )
+
                         close()
                     }
 
@@ -261,18 +369,23 @@ fun InicioScreen(
                             modifier = Modifier.size(29.dp)
                         )
 
-                        Spacer(Modifier.width(20.dp))
+                        Spacer(
+                            Modifier.width(20.dp)
+                        )
 
                         Box(
                             modifier = Modifier
                                 .size(54.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF6198F0))
+                                .background(
+                                    Color(0xFF6198F0)
+                                )
                                 .clickable {
                                     alCambiarSeccion("Perfil")
                                 },
                             contentAlignment = Alignment.Center
                         ) {
+
                             Text(
                                 text = inicial,
                                 color = Color.White,
@@ -282,7 +395,9 @@ fun InicioScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(24.dp))
+                    Spacer(
+                        Modifier.height(24.dp)
+                    )
 
                     Text(
                         text = "Hola, $nombreUsuario",
@@ -293,17 +408,23 @@ fun InicioScreen(
                         overflow = TextOverflow.Ellipsis
                     )
 
-                    Spacer(Modifier.height(5.dp))
+                    Spacer(
+                        Modifier.height(5.dp)
+                    )
 
                     Text(
                         text = "ID: —",
-                        color = Color.White.copy(alpha = 0.82f),
+                        color = Color.White.copy(
+                            alpha = 0.82f
+                        ),
                         fontSize = 18.sp
                     )
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(
+                Modifier.height(20.dp)
+            )
 
             // =====================================
             // TARJETAS DE RESUMEN
@@ -317,19 +438,22 @@ fun InicioScreen(
                     Arrangement.spacedBy(7.dp)
             ) {
 
+                // Ventas de hoy:
+                // muestra ingresos, no abre ventas.
                 TarjetaResumenInicio(
                     titulo = "Ventas de hoy",
-                    descripcion = "—",
+                    descripcion = ventasHoyTexto,
                     icono = Icons.Default.ShoppingCart,
                     fondo = Color(0xFFF7F9FF),
                     colorIcono = Color(0xFF2867D8),
-                    modifier = Modifier.weight(1f),
-                    alPulsar = alRealizarVenta
+                    modifier = Modifier.weight(1f)
                 )
 
+                // Ganancia del día:
+                // utiliza el costo de compra actual.
                 TarjetaResumenInicio(
                     titulo = "Ganancia estimada",
-                    descripcion = "—",
+                    descripcion = gananciaHoyTexto,
                     icono = Icons.Default.TrendingUp,
                     fondo = Color(0xFFF5FAF8),
                     colorIcono = VerdeInicio,
@@ -357,7 +481,9 @@ fun InicioScreen(
                 )
             }
 
-            Spacer(Modifier.height(25.dp))
+            Spacer(
+                Modifier.height(25.dp)
+            )
 
             // =====================================
             // ACTIVIDAD RECIENTE
@@ -371,6 +497,7 @@ fun InicioScreen(
                 horizontalArrangement =
                     Arrangement.SpaceBetween
             ) {
+
                 Text(
                     text = "Actividad reciente",
                     fontSize = 22.sp,
@@ -378,7 +505,9 @@ fun InicioScreen(
                     color = AzulTextoInicio
                 )
 
-                TextButton(onClick = alAbrirHistorial) {
+                TextButton(
+                    onClick = alAbrirHistorial
+                ) {
                     Text(
                         text = "Ver todas",
                         color = AzulPrincipal
@@ -386,11 +515,13 @@ fun InicioScreen(
                 }
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(
+                Modifier.height(10.dp)
+            )
 
             when {
 
-                cargando -> {
+                cargandoHistorial -> {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -403,7 +534,7 @@ fun InicioScreen(
                     }
                 }
 
-                error -> {
+                errorHistorial -> {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -411,13 +542,16 @@ fun InicioScreen(
                         horizontalAlignment =
                             Alignment.CenterHorizontally
                     ) {
+
                         Text(
                             text = "No se pudieron cargar las actividades.",
                             color = Color.Gray
                         )
 
                         TextButton(
-                            onClick = { recarga++ }
+                            onClick = {
+                                recargaHistorial++
+                            }
                         ) {
                             Text("Reintentar")
                         }
@@ -441,6 +575,7 @@ fun InicioScreen(
                 }
 
                 else -> {
+
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -453,7 +588,9 @@ fun InicioScreen(
                             Color(0xFFE7EAF1)
                         )
                     ) {
+
                         Column {
+
                             actividades.forEachIndexed {
                                     indice, registro ->
 
@@ -476,10 +613,12 @@ fun InicioScreen(
                 }
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(
+                Modifier.height(20.dp)
+            )
 
             // =====================================
-            // NUEVO: DESLIZAR PARA REALIZAR VENTA
+            // DESLIZAR PARA REALIZAR VENTA
             // =====================================
 
             AccesoVentaDeslizable(
@@ -487,7 +626,7 @@ fun InicioScreen(
             )
         }
 
-        // BARRA INFERIOR DEL EQUIPO
+        // Navegación inferior del equipo.
         NavegacionInferior(
             seccionSeleccionada = "Inicio",
             alCambiarSeccion = alCambiarSeccion
@@ -511,12 +650,13 @@ private fun TarjetaResumenInicio(
 ) {
 
     val contenido: @Composable () -> Unit = {
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(190.dp)
                 .padding(
-                    horizontal = 5.dp,
+                    horizontal = 4.dp,
                     vertical = 13.dp
                 ),
             horizontalAlignment =
@@ -532,6 +672,7 @@ private fun TarjetaResumenInicio(
                     ),
                 contentAlignment = Alignment.Center
             ) {
+
                 Icon(
                     imageVector = icono,
                     contentDescription = null,
@@ -540,37 +681,50 @@ private fun TarjetaResumenInicio(
                 )
             }
 
-            Spacer(Modifier.height(14.dp))
+            Spacer(
+                Modifier.height(14.dp)
+            )
 
             Text(
                 text = titulo,
                 color = AzulTextoInicio,
-                fontSize = 12.sp,
-                lineHeight = 14.sp,
+                fontSize = 11.sp,
+                lineHeight = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 minLines = 2
             )
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(
+                Modifier.height(10.dp)
+            )
 
             Text(
                 text = descripcion,
-                fontSize = 12.sp,
-                lineHeight = 14.sp,
-                color = if (descripcion == "—") {
-                    colorIcono
-                } else {
+                fontSize = 10.sp,
+                lineHeight = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (
+                    descripcion == "..." ||
+                    descripcion == "Sin datos" ||
+                    descripcion == "Sin costo"
+                ) {
                     Color(0xFF718096)
+                } else {
+                    colorIcono
                 },
                 textAlign = TextAlign.Center,
-                maxLines = 2
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(Modifier.weight(1f))
+            Spacer(
+                Modifier.weight(1f)
+            )
 
             if (alPulsar != null) {
+
                 Box(
                     modifier = Modifier
                         .size(29.dp)
@@ -578,6 +732,7 @@ private fun TarjetaResumenInicio(
                         .background(Color.White),
                     contentAlignment = Alignment.Center
                 ) {
+
                     Icon(
                         imageVector =
                             Icons.Default.ArrowForward,
@@ -590,30 +745,41 @@ private fun TarjetaResumenInicio(
         }
     }
 
-    Surface(
-        modifier = modifier.then(
-            if (alPulsar != null) {
-                Modifier.clickable {
-                    alPulsar()
-                }
-            } else {
-                Modifier
-            }
-        ),
-        shape = RoundedCornerShape(17.dp),
-        color = fondo,
-        shadowElevation = 3.dp,
-        border = BorderStroke(
-            1.dp,
-            Color(0xFFE8EAF0)
-        )
-    ) {
-        contenido()
+    if (alPulsar != null) {
+
+        Surface(
+            onClick = alPulsar,
+            modifier = modifier,
+            shape = RoundedCornerShape(17.dp),
+            color = fondo,
+            shadowElevation = 3.dp,
+            border = BorderStroke(
+                1.dp,
+                Color(0xFFE8EAF0)
+            )
+        ) {
+            contenido()
+        }
+
+    } else {
+
+        Surface(
+            modifier = modifier,
+            shape = RoundedCornerShape(17.dp),
+            color = fondo,
+            shadowElevation = 3.dp,
+            border = BorderStroke(
+                1.dp,
+                Color(0xFFE8EAF0)
+            )
+        ) {
+            contenido()
+        }
     }
 }
 
 // =====================================
-// ACTIVIDAD RECIENTE
+// FILA DE ACTIVIDAD RECIENTE
 // =====================================
 
 @Composable
@@ -629,9 +795,14 @@ private fun FilaActividadInicio(
     }
 
     val icono = when {
-        registro.esEntrada -> Icons.Default.TrendingUp
-        registro.esBaja -> Icons.Default.Inventory2
-        else -> Icons.Default.History
+        registro.esEntrada ->
+            Icons.Default.TrendingUp
+
+        registro.esBaja ->
+            Icons.Default.Inventory2
+
+        else ->
+            Icons.Default.History
     }
 
     Row(
@@ -654,6 +825,7 @@ private fun FilaActividadInicio(
                 ),
             contentAlignment = Alignment.Center
         ) {
+
             Icon(
                 imageVector = icono,
                 contentDescription = null,
@@ -662,7 +834,9 @@ private fun FilaActividadInicio(
             )
         }
 
-        Spacer(Modifier.width(12.dp))
+        Spacer(
+            Modifier.width(12.dp)
+        )
 
         Column(
             modifier = Modifier.weight(1f)
@@ -685,7 +859,9 @@ private fun FilaActividadInicio(
                 overflow = TextOverflow.Ellipsis
             )
 
-            Spacer(Modifier.height(5.dp))
+            Spacer(
+                Modifier.height(5.dp)
+            )
 
             Text(
                 text = registro.fecha
@@ -713,7 +889,9 @@ private fun FilaActividadInicio(
                 fontWeight = FontWeight.Bold
             )
 
-            Spacer(Modifier.width(7.dp))
+            Spacer(
+                Modifier.width(7.dp)
+            )
         }
 
         Icon(
@@ -747,26 +925,29 @@ private fun AccesoVentaDeslizable(
             .fillMaxWidth()
             .height(230.dp)
             .pointerInput(Unit) {
+
                 detectVerticalDragGestures(
+
                     onDragStart = {
                         arrastreVertical = 0f
                     },
+
                     onVerticalDrag = {
                             cambio, distancia ->
 
                         cambio.consume()
-
                         arrastreVertical += distancia
                     },
+
                     onDragEnd = {
-                        // Un valor negativo significa
-                        // que el dedo se movió hacia arriba.
+
                         if (arrastreVertical < -85f) {
                             abrirVenta()
                         }
 
                         arrastreVertical = 0f
                     },
+
                     onDragCancel = {
                         arrastreVertical = 0f
                     }
@@ -778,12 +959,16 @@ private fun AccesoVentaDeslizable(
         contentAlignment = Alignment.Center
     ) {
 
-        // Ondas suaves de fondo.
         Canvas(
             modifier = Modifier.fillMaxSize()
         ) {
+
             val onda = Path().apply {
-                moveTo(0f, size.height * 0.70f)
+
+                moveTo(
+                    0f,
+                    size.height * 0.70f
+                )
 
                 quadraticBezierTo(
                     size.width * 0.13f,
@@ -806,8 +991,16 @@ private fun AccesoVentaDeslizable(
                     size.height * 0.63f
                 )
 
-                lineTo(size.width, size.height)
-                lineTo(0f, size.height)
+                lineTo(
+                    size.width,
+                    size.height
+                )
+
+                lineTo(
+                    0f,
+                    size.height
+                )
+
                 close()
             }
 
@@ -818,20 +1011,24 @@ private fun AccesoVentaDeslizable(
         }
 
         Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(bottom = 20.dp)
+            horizontalAlignment =
+                Alignment.CenterHorizontally,
+            modifier = Modifier.padding(
+                bottom = 20.dp
+            )
         ) {
 
-            // Tres flechas ascendentes.
             Icon(
-                imageVector = Icons.Default.KeyboardArrowUp,
+                imageVector =
+                    Icons.Default.KeyboardArrowUp,
                 contentDescription = null,
                 tint = Color(0xFF0066FF),
                 modifier = Modifier.size(59.dp)
             )
 
             Icon(
-                imageVector = Icons.Default.KeyboardArrowUp,
+                imageVector =
+                    Icons.Default.KeyboardArrowUp,
                 contentDescription = null,
                 tint = Color(0xFF6CA8FF),
                 modifier = Modifier
@@ -840,7 +1037,8 @@ private fun AccesoVentaDeslizable(
             )
 
             Icon(
-                imageVector = Icons.Default.KeyboardArrowUp,
+                imageVector =
+                    Icons.Default.KeyboardArrowUp,
                 contentDescription = null,
                 tint = Color(0xFFB5D6FF),
                 modifier = Modifier
@@ -855,7 +1053,9 @@ private fun AccesoVentaDeslizable(
                 lineHeight = 27.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.offset(y = (-20).dp)
+                modifier = Modifier.offset(
+                    y = (-20).dp
+                )
             )
         }
     }
