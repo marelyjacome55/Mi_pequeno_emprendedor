@@ -68,7 +68,10 @@ data class MensajeDto(
     @SerialName("Chat_id")
     val chatId: Long? = null,
     @SerialName("Usuario_id")
-    val usuarioId: Long? = null
+    val usuarioId: Long? = null,
+
+    @SerialName("es_producto")
+    val esProducto: Boolean = false
 )
 
 @Serializable
@@ -96,7 +99,16 @@ private data class NuevoMensajeDto(
     @SerialName("Chat_id")
     val chatId: Long,
     @SerialName("Usuario_id")
-    val usuarioId: Long
+    val usuarioId: Long,
+
+    @SerialName("es_producto")
+    val esProducto: Boolean = false
+)
+
+@Serializable
+private data class ActualizarContenidoMensajeDto(
+    @SerialName("Contenido")
+    val contenido: String
 )
 
 @Serializable
@@ -326,6 +338,54 @@ class ChatRepository {
                     usuarioId = usuarioId
                 )
             )
+    }
+
+    suspend fun obtenerInventarioCompartido(chatId: Long): MensajeDto? {
+        val registros = supabase
+            .from("Mensaje")
+            .select {
+                filter {
+                    eq("Chat_id", chatId)
+                    eq("es_producto", true)
+                }
+            }
+            .decodeList<MensajeDto>()
+
+        return registros.firstOrNull {
+            it.contenido.contains("\"productos\"")
+        }
+    }
+
+    suspend fun guardarInventarioCompartido(
+        chatId: Long,
+        contenido: String
+    ) {
+        val registroActual = obtenerInventarioCompartido(chatId)
+
+        if (registroActual == null) {
+            val usuarioId = obtenerUsuarioActualId()
+
+            supabase
+                .from("Mensaje")
+                .insert(
+                    NuevoMensajeDto(
+                        contenido = contenido,
+                        chatId = chatId,
+                        usuarioId = usuarioId,
+                        esProducto = true
+                    )
+                )
+        } else {
+            supabase
+                .from("Mensaje")
+                .update(ActualizarContenidoMensajeDto(contenido)) {
+                    filter {
+                        eq("Mensaje_id", registroActual.mensajeId)
+                        eq("Chat_id", chatId)
+                        eq("es_producto", true)
+                    }
+                }
+        }
     }
 
     suspend fun obtenerUsuariosDelGrupo(chatId: Long): List<UsuarioChatDto> {

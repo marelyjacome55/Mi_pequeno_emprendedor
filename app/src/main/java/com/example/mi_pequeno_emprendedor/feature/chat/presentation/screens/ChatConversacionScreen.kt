@@ -2,6 +2,8 @@
 package com.example.mi_pequeno_emprendedor.feature.chat.presentation.screens
 
 import com.example.mi_pequeno_emprendedor.feature.chat.data.ChatRepository
+import com.example.mi_pequeno_emprendedor.feature.inventario.data.repository.InventarioRepository
+import com.example.mi_pequeno_emprendedor.feature.inventario.domain.model.Producto
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -35,6 +37,27 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.decodeFromString
+import kotlinx.serialization.json.Json
+
+@Serializable
+private data class InventarioCompartidoJson(
+    val tipo: String = "inventario_compartido",
+    val version: Int = 1,
+    val productos: List<ProductoCompartidoJson>
+)
+
+@Serializable
+private data class ProductoCompartidoJson(
+    val id: Int,
+    val nombre: String,
+    val propietario: String,
+    val precio: Int,
+    val existencias: Int,
+    val propietarioId: Long? = null
+)
 
 private val ChatAzul = Color(0xFF0057CE)
 private val ChatAzulOscuro = Color(0xFF0808AE)
@@ -69,6 +92,12 @@ fun ChatConversacionScreen(
     val scope = rememberCoroutineScope()
     val listaEstado = rememberLazyListState()
     val repositorio = remember { ChatRepository() }
+    val inventarioRepository = remember { InventarioRepository() }
+    var productosPersonales by remember {
+        mutableStateOf<List<Producto>>(emptyList())
+    }
+    var cargandoInventarioPersonal by remember { mutableStateOf(false) }
+    var errorInventarioPersonal by remember { mutableStateOf<String?>(null) }
 
     var mensajes by remember(chatId) {
         mutableStateOf<List<MensajeVisual>>(emptyList())
@@ -76,6 +105,10 @@ fun ChatConversacionScreen(
 
     var usuarioActualId by remember(chatId) {
         mutableStateOf<Long?>(null)
+    }
+
+    var nombresIntegrantes by remember(chatId) {
+        mutableStateOf<Map<Long, String>>(emptyMap())
     }
 
     var cargando by remember(chatId) {
@@ -128,17 +161,12 @@ fun ChatConversacionScreen(
         val nombre: String,
         val propietario: String,
         val precio: Int,
-        val existencias: Int
+        val existencias: Int,
+        val propietarioId: Long? = null
     )
 
     val productosStockDemo = remember {
-        listOf(
-            ProductoStockDemo(1, "Pan artesanal", "María", 35, 20),
-            ProductoStockDemo(2, "Mermelada de fresa", "Carlos", 50, 12),
-            ProductoStockDemo(3, "Galletas caseras", "Ana", 25, 30),
-            ProductoStockDemo(4, "Café molido", "Luis", 80, 10),
-            ProductoStockDemo(5, "Miel natural", "María", 65, 8)
-        )
+        emptyList<ProductoStockDemo>()
     }
 
 // Campos visuales para actualizar inventario.
@@ -153,23 +181,39 @@ fun ChatConversacionScreen(
     var cantidadAportarDemo by remember { mutableStateOf(1) }
 
     var inventarioGrupoDemo by remember {
-        mutableStateOf(
-            listOf(
-                ProductoStockDemo(101, "Pan artesanal", "María", 35, 12),
-                ProductoStockDemo(102, "Mermelada de fresa", "Carlos", 50, 8),
-                ProductoStockDemo(103, "Galletas caseras", "Ana", 25, 18)
-            )
-        )
+        mutableStateOf(emptyList<ProductoStockDemo>())
     }
 
-    val inventarioPersonalDemo = remember {
-        listOf(
-            ProductoStockDemo(201, "Brownies", "Tú", 30, 15),
-            ProductoStockDemo(202, "Jugo natural", "Tú", 28, 10),
-            ProductoStockDemo(203, "Cupcakes", "Tú", 22, 24),
-            ProductoStockDemo(204, "Panqué de vainilla", "Tú", 45, 6)
-        )
+    suspend fun persistirInventarioGrupo(
+        productos: List<ProductoStockDemo>
+    ) {
+        try {
+            val contenido = Json.encodeToString(
+                InventarioCompartidoJson(
+                    productos = productos.map { producto ->
+                        ProductoCompartidoJson(
+                            id = producto.id,
+                            nombre = producto.nombre,
+                            propietario = producto.propietario,
+                            precio = producto.precio,
+                            existencias = producto.existencias,
+                            propietarioId = producto.propietarioId
+                        )
+                    }
+                )
+            )
+
+            repositorio.guardarInventarioCompartido(
+                chatId = chatId,
+                contenido = contenido
+            )
+        } catch (e: Exception) {
+            errorChat = "No se pudo guardar el inventario: ${
+                e.message ?: "Error desconocido"
+            }"
+        }
     }
+
 
 // Cargar los mensajes de Supabase.
     LaunchedEffect(chatId) {
@@ -187,10 +231,41 @@ fun ChatConversacionScreen(
                             ?: usuario.nombre
                         )
             }
+            nombresIntegrantes = nombresUsuarios
+
+            val inventarioGuardado =
+                repositorio.obtenerInventarioCompartido(chatId)
+
+            inventarioGrupoDemo = inventarioGuardado?.let { registro ->
+                runCatching {
+                    Json.decodeFromString<InventarioCompartidoJson>(
+                        registro.contenido
+                    ).productos.map { producto ->
+                        val idPropietario =
+                            producto.propietarioId
+                                ?: registro.usuarioId
+                                ?: usuarioActualId
+
+                        ProductoStockDemo(
+                            id = producto.id,
+                            nombre = producto.nombre,
+                            propietario = idPropietario?.let {
+                                nombresUsuarios[it]
+                            } ?: producto.propietario,
+                            precio = producto.precio,
+                            existencias = producto.existencias,
+                            propietarioId = idPropietario
+                        )
+                    }
+                }.getOrElse {
+                    errorChat = "No se pudo interpretar el inventario compartido: ${it.message}"
+                    emptyList()
+                }
+            } ?: emptyList()
 
             val mensajesBD = repositorio.obtenerMensajes(chatId)
 
-            mensajes = mensajesBD.map { mensaje ->
+            mensajes = mensajesBD.filterNot { it.esProducto }.map { mensaje ->
                 val idRemitente = mensaje.usuarioId
 
                 MensajeVisual(
@@ -437,7 +512,7 @@ fun ChatConversacionScreen(
 
                             val mensajesBD = repositorio.obtenerMensajes(chatId)
 
-                            mensajes = mensajesBD.map { mensaje ->
+                            mensajes = mensajesBD.filterNot { it.esProducto }.map { mensaje ->
                                 MensajeVisual(
                                     id = mensaje.mensajeId,
                                     contenido = mensaje.contenido,
@@ -893,7 +968,7 @@ fun ChatConversacionScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            gridItems(inventarioGrupoDemo, key = { it.id }) { producto ->
+                            gridItems(inventarioGrupoDemo, key = { "${it.propietarioId}_${it.id}" }) { producto ->
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
                                     color = Color.White,
@@ -950,48 +1025,78 @@ fun ChatConversacionScreen(
                                             fontSize = 11.sp
                                         )
 
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically
+                                        if (
+                                            usuarioActualId != null &&
+                                            producto.propietarioId == usuarioActualId
                                         ) {
-                                            TextButton(
-                                                enabled = producto.existencias > 0,
-                                                onClick = {
-                                                    inventarioGrupoDemo =
-                                                        inventarioGrupoDemo.map {
-                                                            if (it.id == producto.id) {
-                                                                it.copy(
-                                                                    existencias =
-                                                                        (it.existencias - 1).coerceAtLeast(0)
-                                                                )
-                                                            } else it
-                                                        }
-                                                },
-                                                contentPadding = PaddingValues(2.dp)
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text("−", color = ChatAzul, fontSize = 18.sp)
-                                            }
+                                                TextButton(
+                                                    enabled = producto.existencias > 0,
+                                                    onClick = {
+                                                        val nuevoInventario =
+                                                            inventarioGrupoDemo.map {
+                                                                if (
+                                                                    it.id == producto.id &&
+                                                                    it.propietarioId == producto.propietarioId
+                                                                ) {
+                                                                    it.copy(
+                                                                        existencias =
+                                                                            (it.existencias - 1).coerceAtLeast(0)
+                                                                    )
+                                                                } else it
+                                                            }
 
+                                                        inventarioGrupoDemo = nuevoInventario
+
+                                                        scope.launch {
+                                                            persistirInventarioGrupo(nuevoInventario)
+                                                        }
+                                                    },
+                                                    contentPadding = PaddingValues(2.dp)
+                                                ) {
+                                                    Text("−", color = ChatAzul, fontSize = 18.sp)
+                                                }
+
+                                                Text(
+                                                    "${producto.existencias}",
+                                                    color = ChatTexto,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+
+                                                TextButton(
+                                                    onClick = {
+                                                        val nuevoInventario =
+                                                            inventarioGrupoDemo.map {
+                                                                if (
+                                                                    it.id == producto.id &&
+                                                                    it.propietarioId == producto.propietarioId
+                                                                ) {
+                                                                    it.copy(
+                                                                        existencias = it.existencias + 1
+                                                                    )
+                                                                } else it
+                                                            }
+
+                                                        inventarioGrupoDemo = nuevoInventario
+
+                                                        scope.launch {
+                                                            persistirInventarioGrupo(nuevoInventario)
+                                                        }
+                                                    },
+                                                    contentPadding = PaddingValues(2.dp)
+                                                ) {
+                                                    Text("+", color = ChatAzul, fontSize = 18.sp)
+                                                }
+                                            }
+                                        } else {
                                             Text(
-                                                "${producto.existencias}",
-                                                color = ChatTexto,
-                                                fontWeight = FontWeight.Bold
+                                                "Solo el propietario puede modificar existencias",
+                                                color = ChatGris,
+                                                fontSize = 9.sp,
+                                                textAlign = TextAlign.Center
                                             )
-
-                                            TextButton(
-                                                onClick = {
-                                                    inventarioGrupoDemo =
-                                                        inventarioGrupoDemo.map {
-                                                            if (it.id == producto.id) {
-                                                                it.copy(
-                                                                    existencias = it.existencias + 1
-                                                                )
-                                                            } else it
-                                                        }
-                                                },
-                                                contentPadding = PaddingValues(2.dp)
-                                            ) {
-                                                Text("+", color = ChatAzul, fontSize = 18.sp)
-                                            }
                                         }
                                     }
                                 }
@@ -1003,11 +1108,23 @@ fun ChatConversacionScreen(
                                 productoPersonalSeleccionadoId = null
                                 cantidadAportarDemo = 1
                                 mostrarStockPersonal = true
+                                cargandoInventarioPersonal = true
+                                errorInventarioPersonal = null
+                                scope.launch {
+                                    try {
+                                        productosPersonales = inventarioRepository.obtenerProductos()
+                                    } catch (e: Exception) {
+                                        errorInventarioPersonal = e.message
+                                            ?: "No se pudo cargar tu inventario."
+                                    } finally {
+                                        cargandoInventarioPersonal = false
+                                    }
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp)
                         ) {
-                            Text("+ Añadir producto nuevo", color = ChatAzul)
+                            Text("+ Agregar producto o unidades", color = ChatAzul)
                         }
 
                         Text(
@@ -1034,7 +1151,7 @@ fun ChatConversacionScreen(
             )
         } else {
             val productoPersonalSeleccionado =
-                inventarioPersonalDemo.find {
+                productosPersonales.find {
                     it.id == productoPersonalSeleccionadoId
                 }
 
@@ -1043,7 +1160,7 @@ fun ChatConversacionScreen(
                 containerColor = Color.White,
                 title = {
                     Text(
-                        "Añadir producto nuevo",
+                        "Añadir productos y modificar unidades",
                         color = ChatTexto,
                         fontWeight = FontWeight.Bold
                     )
@@ -1056,13 +1173,35 @@ fun ChatConversacionScreen(
                         verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
                         Text(
-                            "Tu inventario personal. Elige qué producto quieres compartir con el grupo.",
+                            "Tu inventario personal. Elige qué producto quieres compartir con el grupo y modifica las cantidades.",
                             color = ChatGris,
                             fontSize = 13.sp
                         )
 
-                        LazyVerticalGrid(
-                            columns = GridCells.Fixed(2),
+                        if (cargandoInventarioPersonal) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(170.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                CircularProgressIndicator(color = ChatAzul)
+                            }
+                        } else if (errorInventarioPersonal != null) {
+                            Text(
+                                "No se pudo cargar tu inventario: ${errorInventarioPersonal}",
+                                color = ChatRojo,
+                                fontSize = 12.sp
+                            )
+                        } else if (productosPersonales.none { it.existencias > 0 }) {
+                            Text(
+                                "No tienes productos con existencias disponibles.",
+                                color = ChatGris,
+                                fontSize = 13.sp
+                            )
+                        } else {
+                            LazyVerticalGrid(
+                                columns = GridCells.Fixed(2),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 170.dp, max = 300.dp),
@@ -1070,7 +1209,10 @@ fun ChatConversacionScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            gridItems(inventarioPersonalDemo, key = { it.id }) { producto ->
+                            gridItems(
+                                productosPersonales.filter { it.existencias > 0 },
+                                key = { it.id }
+                            ) { producto ->
                                 val seleccionado =
                                     productoPersonalSeleccionadoId == producto.id
 
@@ -1120,7 +1262,7 @@ fun ChatConversacionScreen(
                                         )
 
                                         Text(
-                                            "$${producto.precio}",
+                                            "$${producto.precioVenta.toInt()}",
                                             color = ChatAzul,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold
@@ -1140,6 +1282,8 @@ fun ChatConversacionScreen(
                                     }
                                 }
                             }
+                        }
+
                         }
 
                         if (productoPersonalSeleccionado != null) {
@@ -1199,15 +1343,21 @@ fun ChatConversacionScreen(
                                 cantidadAportarDemo > 0,
                         onClick = {
                             val producto = productoPersonalSeleccionado
-                            if (producto != null) {
+                            val idPropietarioActual = usuarioActualId
+
+                            if (producto != null && idPropietarioActual != null) {
                                 val yaExiste = inventarioGrupoDemo.any {
-                                    it.nombre == producto.nombre
+                                    it.id == producto.id &&
+                                        it.propietarioId == idPropietarioActual
                                 }
 
-                                inventarioGrupoDemo =
+                                val nuevoInventario =
                                     if (yaExiste) {
                                         inventarioGrupoDemo.map {
-                                            if (it.nombre == producto.nombre) {
+                                            if (
+                                                it.id == producto.id &&
+                                                it.propietarioId == idPropietarioActual
+                                            ) {
                                                 it.copy(
                                                     existencias =
                                                         it.existencias + cantidadAportarDemo
@@ -1216,12 +1366,27 @@ fun ChatConversacionScreen(
                                         }
                                     } else {
                                         inventarioGrupoDemo +
-                                                producto.copy(
-                                                    existencias = cantidadAportarDemo
-                                                )
+                                            ProductoStockDemo(
+                                                id = producto.id,
+                                                nombre = producto.nombre,
+                                                propietario = nombresIntegrantes[
+                                                    idPropietarioActual
+                                                ] ?: "Tú",
+                                                precio = producto.precioVenta.toInt(),
+                                                existencias = cantidadAportarDemo,
+                                                propietarioId = idPropietarioActual
+                                            )
                                     }
 
+                                inventarioGrupoDemo = nuevoInventario
+
+                                scope.launch {
+                                    persistirInventarioGrupo(nuevoInventario)
+                                }
+
                                 mostrarStockPersonal = false
+                            } else {
+                                errorChat = "No se pudo identificar al propietario del producto."
                             }
                         }
                     ) {
