@@ -170,6 +170,7 @@ fun ChatConversacionScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(ChatFondo)
+            .navigationBarsPadding()
             .imePadding()
     ) {
 

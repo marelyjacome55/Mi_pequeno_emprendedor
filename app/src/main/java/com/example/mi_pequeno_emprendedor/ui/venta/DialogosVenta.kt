@@ -5,6 +5,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,6 +64,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.mi_pequeno_emprendedor.data.venta.ProductoVenta
 import com.example.mi_pequeno_emprendedor.ui.theme.AzulBotones
 import com.example.mi_pequeno_emprendedor.ui.theme.AzulEtiqueta
 import com.example.mi_pequeno_emprendedor.ui.theme.AzulTexto
@@ -1217,6 +1221,140 @@ private fun DeslizaParaConfirmar(onConfirmar: () -> Unit) {
                     Offset(size.width * 0.35f, size.height * 0.75f),
                     trazo,
                     StrokeCap.Round
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DialogoProductosSeleccionados(
+    cantidades: Map<Long, Int>,
+    productos: List<ProductoVenta>,
+    onRestar: (Long) -> Unit,
+    onEliminar: (Long) -> Unit,
+    onCerrar: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onCerrar,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(24.dp),
+            color = Color.White,
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .fillMaxHeight(0.75f)
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(20.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Productos seleccionados",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = AzulTexto,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(onClick = onCerrar) {
+                        Text("✕", color = TextoSecundario, style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+                Text(
+                    "1 toque resta 1 · Mantener presionado elimina el producto",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextoSecundario
+                )
+                Spacer(Modifier.height(12.dp))
+
+                if (cantidades.isEmpty()) {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Aún no hay productos", color = TextoSecundario)
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(cantidades.entries.toList(), key = { it.key }) { entrada ->
+                            val producto = productos.find { it.id == entrada.key } ?: return@items
+                            FilaSeleccionado(
+                                producto = producto,
+                                cantidad = entrada.value,
+                                onRestar = { onRestar(entrada.key) },
+                                onEliminar = { onEliminar(entrada.key) }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick = onCerrar,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AzulBotones),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(48.dp)
+                ) {
+                    Text("Listo", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FilaSeleccionado(
+    producto: ProductoVenta,
+    cantidad: Int,
+    onRestar: () -> Unit,
+    onEliminar: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, BordeCampo),
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onRestar,
+                onLongClick = onEliminar
+            )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Inicial(producto.nombre, 40.dp)
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    producto.nombre,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = AzulTexto,
+                    maxLines = 1
+                )
+                Text(
+                    producto.detalle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextoSecundario,
+                    maxLines = 1
+                )
+            }
+            Surface(
+                color = AzulEtiqueta,
+                shape = RoundedCornerShape(50)
+            ) {
+                Text(
+                    "x$cantidad",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Bold,
+                    color = AzulBotones,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
         }

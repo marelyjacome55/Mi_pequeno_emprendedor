@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.example.mi_pequeno_emprendedor.feature.inventario.domain.model.Producto
 import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.viewmodel.InventarioViewModel
 import kotlinx.coroutines.launch
@@ -60,6 +61,8 @@ fun DialogoEditarProductoRemoto(
     val scope = rememberCoroutineScope()
 
     AlertDialog(
+        properties = DialogProperties(decorFitsSystemWindows = false),
+        modifier = Modifier.imePadding(),
         onDismissRequest = {
             if (!inventarioViewModel.guardandoProducto) {
                 alCerrar()
