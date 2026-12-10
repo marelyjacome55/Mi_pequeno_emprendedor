@@ -156,6 +156,10 @@ fun ChatConversacionScreen(
         mutableStateOf<Map<Int, Int>>(emptyMap())
     }
 
+    var actualizandoInventario by remember {
+        mutableStateOf(false)
+    }
+
     data class ProductoStockDemo(
         val id: Int,
         val nombre: String,
@@ -182,38 +186,72 @@ fun ChatConversacionScreen(
 
     val productosStockDemo = inventarioGrupoDemo
 
-    suspend fun persistirInventarioGrupo(
-        productos: List<ProductoStockDemo>
-    ) {
+    suspend fun cargarInventarioCompartido() {
         try {
-            val contenido = Json.encodeToString(
-                InventarioCompartidoJson(
-                    productos = productos.map { producto ->
-                        ProductoCompartidoJson(
-                            id = producto.id,
-                            nombre = producto.nombre,
-                            propietario = producto.propietario,
-                            precio = producto.precio,
-                            existencias = producto.existencias,
-                            propietarioId = producto.propietarioId
-                        )
-                    }
-                )
-            )
+            val registro = repositorio.obtenerInventarioCompartido(chatId)
 
-            repositorio.guardarInventarioCompartido(
-                chatId = chatId,
-                contenido = contenido
-            )
+            inventarioGrupoDemo = registro?.let { mensaje ->
+                val inventario =
+                    Json.decodeFromString<InventarioCompartidoJson>(
+                        mensaje.contenido
+                    )
+
+                inventario.productos.map { producto ->
+                    // No asumir propietario si el JSON no contiene su ID.
+                    val idPropietario = producto.propietarioId
+
+                    android.util.Log.d(
+                        "InventarioCompartido",
+                        "Producto=${producto.nombre}, " +
+                                "propietarioId=${producto.propietarioId}, " +
+                                "usuarioActualId=$usuarioActualId, " +
+                                "puedeEditar=${producto.propietarioId != null && producto.propietarioId == usuarioActualId}"
+                    )
+
+                    ProductoStockDemo(
+                        id = producto.id,
+                        nombre = producto.nombre,
+                        propietario = idPropietario?.let {
+                            nombresIntegrantes[it]
+                        } ?: producto.propietario,
+                        precio = producto.precio,
+                        existencias = producto.existencias,
+                        propietarioId = idPropietario
+                    )
+                }
+            } ?: emptyList()
         } catch (e: Exception) {
-            errorChat = "No se pudo guardar el inventario: ${
-                e.message ?: "Error desconocido"
-            }"
+            errorChat =
+                "No se pudo cargar el inventario compartido: ${
+                    e.message ?: "Error desconocido"
+                }"
         }
     }
 
 
-// Cargar los mensajes de Supabase.
+suspend fun modificarExistenciasCompartidas(
+        producto: ProductoStockDemo,
+        cantidadNueva: Int
+    ) {
+        actualizandoInventario = true
+        errorChat = null
+
+        try {
+            repositorio.actualizarExistenciasProductoCompartido(
+                chatId = chatId,
+                productoId = producto.id,
+                cantidadNueva = cantidadNueva
+            )
+            cargarInventarioCompartido()
+        } catch (e: Exception) {
+            errorChat = e.message
+                ?: "No se pudieron actualizar las existencias compartidas."
+        } finally {
+            actualizandoInventario = false
+        }
+    }
+
+    // Cargar los mensajes de Supabase.
     LaunchedEffect(chatId) {
         cargando = true
         errorChat = null
@@ -231,35 +269,7 @@ fun ChatConversacionScreen(
             }
             nombresIntegrantes = nombresUsuarios
 
-            val inventarioGuardado =
-                repositorio.obtenerInventarioCompartido(chatId)
-
-            inventarioGrupoDemo = inventarioGuardado?.let { registro ->
-                runCatching {
-                    Json.decodeFromString<InventarioCompartidoJson>(
-                        registro.contenido
-                    ).productos.map { producto ->
-                        val idPropietario =
-                            producto.propietarioId
-                                ?: registro.usuarioId
-                                ?: usuarioActualId
-
-                        ProductoStockDemo(
-                            id = producto.id,
-                            nombre = producto.nombre,
-                            propietario = idPropietario?.let {
-                                nombresUsuarios[it]
-                            } ?: producto.propietario,
-                            precio = producto.precio,
-                            existencias = producto.existencias,
-                            propietarioId = idPropietario
-                        )
-                    }
-                }.getOrElse {
-                    errorChat = "No se pudo interpretar el inventario compartido: ${it.message}"
-                    emptyList()
-                }
-            } ?: emptyList()
+            cargarInventarioCompartido()
 
             val mensajesBD = repositorio.obtenerMensajes(chatId)
 
@@ -572,7 +582,9 @@ fun ChatConversacionScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { mostrarOpcionesMas = false }) {
+                TextButton(
+                    onClick = { mostrarOpcionesMas = false }
+                ) {
                     Text("Cerrar", color = ChatAzul)
                 }
             }
@@ -1012,12 +1024,6 @@ fun ChatConversacionScreen(
                                         )
 
                                         Text(
-                                            "Aporta ${producto.propietario}",
-                                            color = ChatGris,
-                                            fontSize = 10.sp
-                                        )
-
-                                        Text(
                                             "${producto.existencias} unidades",
                                             color = ChatGris,
                                             fontSize = 11.sp
@@ -1031,25 +1037,13 @@ fun ChatConversacionScreen(
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
                                                 TextButton(
-                                                    enabled = producto.existencias > 0,
+                                                    enabled = producto.existencias > 0 && !actualizandoInventario,
                                                     onClick = {
-                                                        val nuevoInventario =
-                                                            inventarioGrupoDemo.map {
-                                                                if (
-                                                                    it.id == producto.id &&
-                                                                    it.propietarioId == producto.propietarioId
-                                                                ) {
-                                                                    it.copy(
-                                                                        existencias =
-                                                                            (it.existencias - 1).coerceAtLeast(0)
-                                                                    )
-                                                                } else it
-                                                            }
-
-                                                        inventarioGrupoDemo = nuevoInventario
-
                                                         scope.launch {
-                                                            persistirInventarioGrupo(nuevoInventario)
+                                                            modificarExistenciasCompartidas(
+                                                                producto,
+                                                                (producto.existencias - 1).coerceAtLeast(0)
+                                                            )
                                                         }
                                                     },
                                                     contentPadding = PaddingValues(2.dp)
@@ -1065,22 +1059,11 @@ fun ChatConversacionScreen(
 
                                                 TextButton(
                                                     onClick = {
-                                                        val nuevoInventario =
-                                                            inventarioGrupoDemo.map {
-                                                                if (
-                                                                    it.id == producto.id &&
-                                                                    it.propietarioId == producto.propietarioId
-                                                                ) {
-                                                                    it.copy(
-                                                                        existencias = it.existencias + 1
-                                                                    )
-                                                                } else it
-                                                            }
-
-                                                        inventarioGrupoDemo = nuevoInventario
-
                                                         scope.launch {
-                                                            persistirInventarioGrupo(nuevoInventario)
+                                                            modificarExistenciasCompartidas(
+                                                                producto,
+                                                                producto.existencias + 1
+                                                            )
                                                         }
                                                     },
                                                     contentPadding = PaddingValues(2.dp)
@@ -1136,7 +1119,7 @@ fun ChatConversacionScreen(
                     TextButton(
                         onClick = { mostrarActualizarInventario = false }
                     ) {
-                        Text("Confirmar cambios", color = ChatVerde)
+                        Text("Cerrar", color = ChatAzul)
                     }
                 },
                 dismissButton = {
@@ -1338,53 +1321,35 @@ fun ChatConversacionScreen(
                 confirmButton = {
                     TextButton(
                         enabled = productoPersonalSeleccionado != null &&
-                                cantidadAportarDemo > 0,
+                            cantidadAportarDemo > 0 &&
+                            !actualizandoInventario,
                         onClick = {
                             val producto = productoPersonalSeleccionado
-                            val idPropietarioActual = usuarioActualId
 
-                            if (producto != null && idPropietarioActual != null) {
-                                val yaExiste = inventarioGrupoDemo.any {
-                                    it.id == producto.id &&
-                                        it.propietarioId == idPropietarioActual
-                                }
-
-                                val nuevoInventario =
-                                    if (yaExiste) {
-                                        inventarioGrupoDemo.map {
-                                            if (
-                                                it.id == producto.id &&
-                                                it.propietarioId == idPropietarioActual
-                                            ) {
-                                                it.copy(
-                                                    existencias =
-                                                        it.existencias + cantidadAportarDemo
-                                                )
-                                            } else it
-                                        }
-                                    } else {
-                                        inventarioGrupoDemo +
-                                            ProductoStockDemo(
-                                                id = producto.id,
-                                                nombre = producto.nombre,
-                                                propietario = nombresIntegrantes[
-                                                    idPropietarioActual
-                                                ] ?: "Tú",
-                                                precio = producto.precioVenta.toInt(),
-                                                existencias = cantidadAportarDemo,
-                                                propietarioId = idPropietarioActual
-                                            )
-                                    }
-
-                                inventarioGrupoDemo = nuevoInventario
-
+                            if (producto != null && !actualizandoInventario) {
                                 scope.launch {
-                                    persistirInventarioGrupo(nuevoInventario)
-                                }
+                                    actualizandoInventario = true
+                                    errorChat = null
 
-                                mostrarStockPersonal = false
-                            } else {
-                                errorChat = "No se pudo identificar al propietario del producto."
+                                    try {
+                                        repositorio.agregarProductoInventarioCompartido(
+                                            chatId = chatId,
+                                            productoId = producto.id,
+                                            cantidad = cantidadAportarDemo
+                                        )
+
+                                        cargarInventarioCompartido()
+                                        mostrarStockPersonal = false
+                                        productoPersonalSeleccionadoId = null
+                                    } catch (e: Exception) {
+                                        errorChat = e.message
+                                            ?: "No se pudo agregar el producto al inventario compartido."
+                                    } finally {
+                                        actualizandoInventario = false
+                                    }
+                                }
+                            } else if (producto == null) {
+                                errorChat = "Selecciona un producto de tu inventario."
                             }
                         }
                     ) {

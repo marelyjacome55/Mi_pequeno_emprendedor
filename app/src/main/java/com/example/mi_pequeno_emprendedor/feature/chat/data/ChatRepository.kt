@@ -1,6 +1,8 @@
 
 package com.example.mi_pequeno_emprendedor.feature.chat.data
 
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import com.example.mi_pequeno_emprendedor.core.supabase.SupabaseConfig
@@ -431,6 +433,36 @@ class ChatRepository {
                     eq("Usuario_id", usuarioId)
                 }
             }
+    }
+
+    suspend fun agregarProductoInventarioCompartido(
+        chatId: Long,
+        productoId: Int,
+        cantidad: Int
+    ) {
+        supabase.postgrest.rpc(
+            "agregar_producto_inventario_compartido",
+            buildJsonObject {
+                put("p_chat_id", chatId)
+                put("p_producto_id", productoId.toLong())
+                put("p_cantidad", cantidad)
+            }
+        )
+    }
+
+    suspend fun actualizarExistenciasProductoCompartido(
+        chatId: Long,
+        productoId: Int,
+        cantidadNueva: Int
+    ) {
+        supabase.postgrest.rpc(
+            "actualizar_existencias_producto_compartido",
+            buildJsonObject {
+                put("p_chat_id", chatId)
+                put("p_producto_id", productoId.toLong())
+                put("p_cantidad_nueva", cantidadNueva)
+            }
+        )
     }
 }
 
