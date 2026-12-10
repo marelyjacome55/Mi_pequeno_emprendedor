@@ -165,10 +165,6 @@ fun ChatConversacionScreen(
         val propietarioId: Long? = null
     )
 
-    val productosStockDemo = remember {
-        emptyList<ProductoStockDemo>()
-    }
-
 // Campos visuales para actualizar inventario.
     var nombreProductoInventario by rememberSaveable { mutableStateOf("") }
     var stockActual by rememberSaveable { mutableStateOf("") }
@@ -183,6 +179,8 @@ fun ChatConversacionScreen(
     var inventarioGrupoDemo by remember {
         mutableStateOf(emptyList<ProductoStockDemo>())
     }
+
+    val productosStockDemo = inventarioGrupoDemo
 
     suspend fun persistirInventarioGrupo(
         productos: List<ProductoStockDemo>
