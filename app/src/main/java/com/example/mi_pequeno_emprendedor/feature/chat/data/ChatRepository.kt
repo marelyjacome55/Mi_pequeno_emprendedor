@@ -1,6 +1,11 @@
 
 package com.example.mi_pequeno_emprendedor.feature.chat.data
 
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.SerialName
@@ -461,6 +466,73 @@ class ChatRepository {
                 put("p_chat_id", chatId)
                 put("p_producto_id", productoId.toLong())
                 put("p_cantidad_nueva", cantidadNueva)
+            }
+        )
+    }
+    suspend fun crearPropuestaCombo(
+        chatId: Long,
+        nombre: String,
+        descripcion: String,
+        precioVenta: Int,
+        componentes: Map<Int, Int>
+    ): Long {
+        require(componentes.isNotEmpty()) {
+            "Selecciona al menos un producto."
+        }
+
+        val parametros = buildJsonObject {
+            put("p_chat_id", chatId)
+            put("p_nombre", nombre.trim())
+            put("p_descripcion", descripcion.trim())
+            put("p_precio_venta", precioVenta)
+
+            put(
+                "p_componentes",
+                buildJsonArray {
+                    componentes.forEach { (productoId, cantidad) ->
+                        add(
+                            buildJsonObject {
+                                put("id", productoId)
+                                put("cantidad", cantidad)
+                            }
+                        )
+                    }
+                }
+            )
+        }
+
+        return supabase.postgrest
+            .rpc("crear_propuesta_combo", parametros)
+            .decodeAs<Long>()
+    }
+
+    suspend fun votarPropuestaCombo(
+        mensajeId: Long,
+        acepta: Boolean
+    ): String {
+        val respuesta = supabase.postgrest
+            .rpc(
+                "votar_propuesta_combo",
+                buildJsonObject {
+                    put("p_mensaje_id", mensajeId)
+                    put("p_acepta", acepta)
+                }
+            )
+            .decodeAs<JsonObject>()
+
+        return respuesta["estado"]
+            ?.jsonPrimitive
+            ?.content
+            ?: throw IllegalStateException(
+                "No se recibió el estado de la votación."
+            )
+    }
+
+    suspend fun aprobarPropuestaCombo(mensajeId: Long) {
+        supabase.postgrest.rpc(
+            "aprobar_propuesta_combo",
+            buildJsonObject {
+                put("p_mensaje_id", mensajeId)
             }
         )
     }

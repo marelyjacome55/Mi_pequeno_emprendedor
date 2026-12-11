@@ -70,6 +70,55 @@ private val ChatRojoClaro = Color(0xFFFDEBEA)
 private val ChatVerde = Color(0xFF0AA14F)
 private val ChatVerdeClaro = Color(0xFFE5FBEA)
 
+
+@Serializable
+private data class IntegranteComboJson(
+    val usuarioId: Long = 0
+)
+
+@Serializable
+private data class ComponenteComboJson(
+    val productoId: Long = 0,
+    val nombre: String = "",
+    val propietarioId: Long = 0,
+    val propietario: String = "",
+    val precio: Int = 0,
+    val cantidad: Int = 0
+)
+
+@Serializable
+private data class PropuestaComboJson(
+    val tipo: String = "",
+    val estado: String = "",
+    val nombre: String = "",
+    val descripcion: String = "",
+    val precioVenta: Int = 0,
+    val precioCompra: Int? = null,
+    val creadorId: Long? = null,
+    val votos: Map<String, String> = emptyMap(),
+    val integrantes: List<IntegranteComboJson> = emptyList(),
+    val componentes: List<ComponenteComboJson> = emptyList()
+)
+
+private val jsonPropuestasCombo = Json {
+    ignoreUnknownKeys = true
+}
+
+private fun interpretarPropuestaCombo(
+    contenido: String
+): PropuestaComboJson? {
+    return try {
+        val propuesta = jsonPropuestasCombo.decodeFromString<PropuestaComboJson>(
+            contenido
+        )
+
+        propuesta.takeIf {
+            it.tipo == "propuesta_combo"
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
 // Datos temporales de los mensajes.
 // No se conectan a Supabase.
 private data class MensajeVisual(
@@ -77,7 +126,9 @@ private data class MensajeVisual(
     val contenido: String,
     val remitente: String,
     val hora: String,
-    val esMio: Boolean
+    val esMio: Boolean,
+    val propuestaCombo: PropuestaComboJson? =
+        interpretarPropuestaCombo(contenido)
 )
 
 @Composable
@@ -117,6 +168,22 @@ fun ChatConversacionScreen(
 
     var enviando by remember {
         mutableStateOf(false)
+    }
+
+    var creandoPropuestaCombo by remember {
+        mutableStateOf(false)
+    }
+
+    var procesandoComboId by remember {
+        mutableStateOf<Long?>(null)
+    }
+
+    var errorVotacionCombo by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    var errorPropuestaCombo by remember {
+        mutableStateOf<String?>(null)
     }
 
     var errorChat by remember {
@@ -251,6 +318,99 @@ suspend fun modificarExistenciasCompartidas(
         }
     }
 
+    suspend fun cargarMensajes() {
+        val usuarios = repositorio.obtenerUsuariosDelGrupo(chatId)
+
+        val nombresUsuarios = usuarios.associate { usuario ->
+            usuario.usuarioId to (
+                    usuario.nickName?.takeIf { it.isNotBlank() }
+                        ?: usuario.nombre
+                    )
+        }
+
+        nombresIntegrantes = nombresUsuarios
+
+        val mensajesBD = repositorio.obtenerMensajes(chatId)
+
+        mensajes = mensajesBD
+            .filterNot { it.esProducto }
+            .map { mensaje ->
+                MensajeVisual(
+                    id = mensaje.mensajeId,
+                    contenido = mensaje.contenido,
+                    remitente = nombresUsuarios[mensaje.usuarioId]
+                        ?: "Usuario",
+                    hora = mensaje.fecha
+                        ?.replace("T", " ")
+                        ?.substringAfter(" ")
+                        ?.take(5)
+                        ?: "",
+                    esMio = mensaje.usuarioId == usuarioActualId
+                )
+            }
+    }
+
+    suspend fun procesarVotoCombo(
+        mensajeId: Long,
+        acepta: Boolean
+    ) {
+        if (procesandoComboId != null) return
+
+        procesandoComboId = mensajeId
+        errorVotacionCombo = null
+
+        try {
+            val estado = repositorio.votarPropuestaCombo(
+                mensajeId = mensajeId,
+                acepta = acepta
+            )
+
+            if (estado == "aprobada_pendiente_creacion") {
+                repositorio.aprobarPropuestaCombo(mensajeId)
+            }
+
+            cargarMensajes()
+
+        } catch (e: Exception) {
+            errorVotacionCombo = e.message
+                ?: "No se pudo procesar la votación."
+
+            // La votación pudo guardarse aunque fallara la creación.
+            // Recargamos para mostrar el estado real de Supabase.
+            try {
+                cargarMensajes()
+            } catch (_: Exception) {
+                // Conservamos el error original.
+            }
+        } finally {
+            procesandoComboId = null
+        }
+    }
+
+    suspend fun reintentarAprobacionCombo(mensajeId: Long) {
+        if (procesandoComboId != null) return
+
+        procesandoComboId = mensajeId
+        errorVotacionCombo = null
+
+        try {
+            repositorio.aprobarPropuestaCombo(mensajeId)
+            cargarMensajes()
+        } catch (e: Exception) {
+            errorVotacionCombo = e.message
+                ?: "No se pudo completar la creación del combo."
+
+            try {
+                cargarMensajes()
+            } catch (_: Exception) {
+                // Conservamos el error original.
+            }
+        } finally {
+            procesandoComboId = null
+        }
+    }
+
+    // Cargar los mensajes de Supabase.
     // Cargar los mensajes de Supabase.
     LaunchedEffect(chatId) {
         cargando = true
@@ -259,37 +419,11 @@ suspend fun modificarExistenciasCompartidas(
         try {
             usuarioActualId = repositorio.obtenerUsuarioActualId()
 
-            val usuarios = repositorio.obtenerUsuariosDelGrupo(chatId)
-
-            val nombresUsuarios = usuarios.associate { usuario ->
-                usuario.usuarioId to (
-                        usuario.nickName?.takeIf { it.isNotBlank() }
-                            ?: usuario.nombre
-                        )
-            }
-            nombresIntegrantes = nombresUsuarios
-
+            cargarMensajes()
             cargarInventarioCompartido()
-
-            val mensajesBD = repositorio.obtenerMensajes(chatId)
-
-            mensajes = mensajesBD.filterNot { it.esProducto }.map { mensaje ->
-                val idRemitente = mensaje.usuarioId
-
-                MensajeVisual(
-                    id = mensaje.mensajeId,
-                    contenido = mensaje.contenido,
-                    remitente = nombresUsuarios[idRemitente] ?: "Usuario",
-                    hora = mensaje.fecha
-                        ?.replace("T", " ")
-                        ?.substringAfter(" ")
-                        ?.take(5)
-                        ?: "",
-                    esMio = idRemitente == usuarioActualId
-                )
-            }
         } catch (e: Exception) {
-            errorChat = e.message ?: "No se pudieron cargar los mensajes."
+            errorChat = e.message
+                ?: "No se pudieron cargar los mensajes."
         } finally {
             cargando = false
         }
@@ -483,7 +617,21 @@ suspend fun modificarExistenciasCompartidas(
             }
 
             items(mensajes, key = { it.id }) { mensaje ->
-                BurbujaMensajeVisual(mensaje)
+                BurbujaMensajeVisual(
+                    mensaje = mensaje,
+                    usuarioActualId = usuarioActualId,
+                    procesando = procesandoComboId == mensaje.id,
+                    alVotar = { mensajeId, acepta ->
+                        scope.launch {
+                            procesarVotoCombo(mensajeId, acepta)
+                        }
+                    },
+                    alReintentarAprobacion = { mensajeId ->
+                        scope.launch {
+                            reintentarAprobacionCombo(mensajeId)
+                        }
+                    }
+                )
             }
         }
 
@@ -597,9 +745,17 @@ suspend fun modificarExistenciasCompartidas(
             productosSeleccionadosCombo.containsKey(it.id)
         }
 
-        val costoProductosCombo = productosElegidos.sumOf { producto ->
+        val valorReferenciaCombo = productosElegidos.sumOf { producto ->
             producto.precio * (productosSeleccionadosCombo[producto.id] ?: 0)
         }
+
+        val maxCombosDisponibles = productosElegidos.minOfOrNull { producto ->
+            val cantidadPorCombo = productosSeleccionadosCombo[producto.id] ?: 0
+            if (cantidadPorCombo > 0) producto.existencias / cantidadPorCombo else 0
+        } ?: 0
+
+        val precioVentaNumero = precioVentaCombo.toDoubleOrNull()
+        val gananciaReferencia = precioVentaNumero?.minus(valorReferenciaCombo)
 
         AlertDialog(
             onDismissRequest = { mostrarCrearCombo = false },
@@ -633,6 +789,15 @@ suspend fun modificarExistenciasCompartidas(
                                 nombreCombo,
                                 { nombreCombo = it },
                                 "Nombre del combo"
+                            )
+                        }
+
+                        item {
+                            CampoChat(
+                                descripcionCombo,
+                                { descripcionCombo = it },
+                                "Descripción del combo",
+                                unaLinea = false
                             )
                         }
 
@@ -709,37 +874,135 @@ suspend fun modificarExistenciasCompartidas(
                         }
 
                         item {
-                            Text(
-                                "Costo de los productos: $$costoProductosCombo",
-                                color = ChatTexto,
-                                fontWeight = FontWeight.Medium
-                            )
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = ChatFondo,
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                                ) {
+                                    Text(
+                                        "Valor de referencia: \$${valorReferenciaCombo}",
+                                        color = ChatTexto,
+                                        fontWeight = FontWeight.Medium
+                                    )
+
+                                    Text(
+                                        "Máximo de combos según stock compartido: $maxCombosDisponibles",
+                                        color = ChatAzul,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp
+                                    )
+
+                                    Text(
+                                        "El valor de referencia usa precios de venta compartidos; no representa todavía el costo real.",
+                                        color = ChatGris,
+                                        fontSize = 11.sp
+                                    )
+                                }
+                            }
                         }
 
                         item {
                             CampoChat(
                                 precioVentaCombo,
                                 { precioVentaCombo = it },
-                                "Precio del combo"
+                                "Precio de venta del combo"
                             )
+                        }
+
+                        item {
+                            if (gananciaReferencia != null) {
+                                Text(
+                                    "Diferencia estimada: \$${"%.2f".format(gananciaReferencia)}",
+                                    color = if (gananciaReferencia >= 0) ChatVerde else ChatRojo,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
                         }
                     }
 
                     Text(
-                        "Vista previa: no se guardan datos ni se modifican existencias.",
+                        "Al enviar, el grupo recibirá una propuesta para votar. No se descuentan existencias todavía.",
                         color = ChatGris,
                         fontSize = 11.sp
                     )
+
+                    if (errorPropuestaCombo != null) {
+                        Text(
+                            errorPropuestaCombo!!,
+                            color = ChatRojo,
+                            fontSize = 12.sp
+                        )
+                    }
                 }
             },
             confirmButton = {
+                val precioVentaEntero = precioVentaCombo.toIntOrNull()
+
                 TextButton(
-                    enabled = nombreCombo.isNotBlank() &&
+                    enabled = !creandoPropuestaCombo &&
+                            nombreCombo.isNotBlank() &&
                             productosSeleccionadosCombo.isNotEmpty() &&
-                            precioVentaCombo.isNotBlank(),
-                    onClick = { mostrarCrearCombo = false }
+                            precioVentaEntero != null &&
+                            precioVentaEntero > 0 &&
+                            maxCombosDisponibles > 0,
+                    onClick = {
+                        if (!creandoPropuestaCombo) {
+                            if (precioVentaEntero == null || precioVentaEntero <= 0) {
+                                errorPropuestaCombo =
+                                    "El precio debe ser un número entero mayor que cero."
+                            } else {
+                                scope.launch {
+                                    creandoPropuestaCombo = true
+                                    errorPropuestaCombo = null
+
+                                    try {
+                                        val componentes = productosSeleccionadosCombo
+                                            .filterValues { it > 0 }
+
+                                        val mensajeId = repositorio.crearPropuestaCombo(
+                                            chatId = chatId,
+                                            nombre = nombreCombo.trim(),
+                                            descripcion = descripcionCombo.trim(),
+                                            precioVenta = precioVentaEntero,
+                                            componentes = componentes
+                                        )
+
+                                        // Supabase confirmó que la propuesta fue creada.
+                                        mostrarCrearCombo = false
+
+                                        nombreCombo = ""
+                                        descripcionCombo = ""
+                                        precioVentaCombo = ""
+                                        productosSeleccionadosCombo = emptyMap()
+
+                                        try {
+                                            cargarMensajes()
+                                        } catch (e: Exception) {
+                                            errorChat =
+                                                "La propuesta #$mensajeId se guardó, " +
+                                                        "pero no se pudo actualizar el chat: " +
+                                                        (e.message ?: "Error desconocido")
+                                        }
+
+                                    } catch (e: Exception) {
+                                        errorPropuestaCombo =
+                                            e.message ?: "No se pudo crear la propuesta."
+                                    } finally {
+                                        creandoPropuestaCombo = false
+                                    }
+                                }
+                            }
+                        }
+                    }
                 ) {
-                    Text("Vista previa", color = ChatAzul)
+                    Text(
+                        if (creandoPropuestaCombo) "Enviando..." else "Enviar propuesta",
+                        color = ChatAzul
+                    )
                 }
             },
             dismissButton = {
@@ -1505,56 +1768,262 @@ private fun CampoChat(
     )
 }
 
-@Composable
-private fun BurbujaMensajeVisual(
-    mensaje: MensajeVisual
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = if (mensaje.esMio) Alignment.End else Alignment.Start
+
+    @Composable
+    private fun BurbujaMensajeVisual(
+        mensaje: MensajeVisual,
+        usuarioActualId: Long?,
+        procesando: Boolean,
+        alVotar: (Long, Boolean) -> Unit,
+        alReintentarAprobacion: (Long) -> Unit
     ) {
-        if (!mensaje.esMio) {
-            Text(
-                mensaje.remitente,
-                color = ChatAzul,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
-            )
+    val propuesta = mensaje.propuestaCombo
+
+    if (propuesta != null) {
+        val votosAceptados = propuesta.votos.values.count {
+            it == "aceptar"
+        }
+        val totalIntegrantes = propuesta.integrantes.size
+
+        val votoActual = usuarioActualId?.let {
+            propuesta.votos[it.toString()]
+        }
+
+        val puedeVotar = propuesta.estado == "pendiente" &&
+                usuarioActualId != null &&
+                propuesta.integrantes.any {
+                    it.usuarioId == usuarioActualId
+                } &&
+                votoActual == "pendiente"
+
+        val puedeReintentar = propuesta.estado ==
+                "aprobada_pendiente_creacion" &&
+                usuarioActualId != null &&
+                propuesta.integrantes.any {
+                    it.usuarioId == usuarioActualId
+                }
+
+        val (estadoTexto, estadoColor) = when (propuesta.estado) {
+            "pendiente" -> "Pendiente de votación" to ChatAzul
+            "aprobada_pendiente_creacion" ->
+                "Todos aceptaron · Pendiente de creación" to Color(0xFFB7791F)
+            "creado" -> "Combo aprobado y creado" to Color(0xFF218838)
+            "rechazado" -> "Propuesta rechazada" to Color(0xFFD14343)
+            else -> propuesta.estado to ChatGris
         }
 
         Column(
-            modifier = Modifier
-                .fillMaxWidth(0.86f)
-                .clip(
-                    RoundedCornerShape(
-                        topStart = 18.dp,
-                        topEnd = 18.dp,
-                        bottomStart = if (mensaje.esMio) 18.dp else 4.dp,
-                        bottomEnd = if (mensaje.esMio) 4.dp else 18.dp
-                    )
-                )
-                .background(if (mensaje.esMio) ChatAzul else Color.White)
-                .padding(horizontal = 14.dp, vertical = 11.dp)
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = if (mensaje.esMio) {
+                Alignment.End
+            } else {
+                Alignment.Start
+            }
         ) {
-            Text(
-                mensaje.contenido,
-                color = if (mensaje.esMio) Color.White else ChatTexto,
-                fontSize = 15.sp,
-                lineHeight = 21.sp
-            )
+            if (!mensaje.esMio) {
+                Text(
+                    mensaje.remitente,
+                    color = ChatAzul,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
+                )
+            }
 
-            Spacer(Modifier.height(5.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(0.92f),
+                shape = RoundedCornerShape(18.dp),
+                color = Color.White,
+                shadowElevation = 2.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text(
+                        "PROPUESTA DE COMBO",
+                        color = ChatAzul,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold
+                    )
 
-            Text(
-                mensaje.hora,
-                modifier = Modifier.align(Alignment.End),
-                color = if (mensaje.esMio) Color.White.copy(alpha = 0.8f) else ChatGris,
-                fontSize = 10.sp
-            )
+                    Text(
+                        propuesta.nombre,
+                        color = ChatTexto,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    if (propuesta.descripcion.isNotBlank()) {
+                        Text(
+                            propuesta.descripcion,
+                            color = ChatGris,
+                            fontSize = 13.sp
+                        )
+                    }
+
+                    HorizontalDivider(color = Color(0xFFE8ECF3))
+
+                    Text(
+                        "Componentes",
+                        color = ChatTexto,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
+
+                    propuesta.componentes.forEach { componente ->
+                        Text(
+                            "• ${componente.cantidad} × ${componente.nombre}",
+                            color = ChatTexto,
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            "  Aportado por ${componente.propietario}",
+                            color = ChatGris,
+                            fontSize = 11.sp
+                        )
+                    }
+
+                    HorizontalDivider(color = Color(0xFFE8ECF3))
+
+                    Text(
+                        "Precio de venta: $${propuesta.precioVenta}",
+                        color = ChatAzul,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp
+                    )
+
+                    Text(
+                        "Votos: $votosAceptados de $totalIntegrantes aceptaron",
+                        color = ChatTexto,
+                        fontSize = 12.sp
+                    )
+
+                    Text(
+                        estadoTexto,
+                        color = estadoColor,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+
+                    if (puedeVotar) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            TextButton(
+                                enabled = !procesando,
+                                onClick = {
+                                    alVotar(mensaje.id, true)
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    if (procesando) "Procesando..." else "Aceptar",
+                                    color = ChatVerde
+                                )
+                            }
+
+                            TextButton(
+                                enabled = !procesando,
+                                onClick = {
+                                    alVotar(mensaje.id, false)
+                                },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    "Rechazar",
+                                    color = ChatRojo
+                                )
+                            }
+                        }
+                    }
+
+                    if (puedeReintentar) {
+                        TextButton(
+                            enabled = !procesando,
+                            onClick = {
+                                alReintentarAprobacion(mensaje.id)
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                if (procesando) {
+                                    "Creando combo..."
+                                } else {
+                                    "Reintentar creación del combo"
+                                },
+                                color = ChatAzul
+                            )
+                        }
+                    }
+
+                    Text(
+                        mensaje.hora,
+                        modifier = Modifier.align(Alignment.End),
+                        color = ChatGris,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+        }
+    } else {
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = if (mensaje.esMio) {
+                Alignment.End
+            } else {
+                Alignment.Start
+            }
+        ) {
+            if (!mensaje.esMio) {
+                Text(
+                    mensaje.remitente,
+                    color = ChatAzul,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(start = 8.dp, bottom = 4.dp)
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth(0.86f)
+                    .clip(
+                        RoundedCornerShape(
+                            topStart = 18.dp,
+                            topEnd = 18.dp,
+                            bottomStart = if (mensaje.esMio) 18.dp else 4.dp,
+                            bottomEnd = if (mensaje.esMio) 4.dp else 18.dp
+                        )
+                    )
+                    .background(if (mensaje.esMio) ChatAzul else Color.White)
+                    .padding(horizontal = 14.dp, vertical = 11.dp)
+            ) {
+                Text(
+                    mensaje.contenido,
+                    color = if (mensaje.esMio) Color.White else ChatTexto,
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp
+                )
+
+                Spacer(Modifier.height(5.dp))
+
+                Text(
+                    mensaje.hora,
+                    modifier = Modifier.align(Alignment.End),
+                    color = if (mensaje.esMio) {
+                        Color.White.copy(alpha = 0.8f)
+                    } else {
+                        ChatGris
+                    },
+                    fontSize = 10.sp
+                )
+            }
         }
     }
 }
+
 
 @Composable
 private fun EntradaMensajeReal(
