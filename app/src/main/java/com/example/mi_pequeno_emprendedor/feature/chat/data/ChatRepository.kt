@@ -1,6 +1,13 @@
 
 package com.example.mi_pequeno_emprendedor.feature.chat.data
 
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import com.example.mi_pequeno_emprendedor.core.supabase.SupabaseConfig
@@ -68,7 +75,10 @@ data class MensajeDto(
     @SerialName("Chat_id")
     val chatId: Long? = null,
     @SerialName("Usuario_id")
-    val usuarioId: Long? = null
+    val usuarioId: Long? = null,
+
+    @SerialName("es_producto")
+    val esProducto: Boolean = false
 )
 
 @Serializable
@@ -96,7 +106,16 @@ private data class NuevoMensajeDto(
     @SerialName("Chat_id")
     val chatId: Long,
     @SerialName("Usuario_id")
-    val usuarioId: Long
+    val usuarioId: Long,
+
+    @SerialName("es_producto")
+    val esProducto: Boolean = false
+)
+
+@Serializable
+private data class ActualizarContenidoMensajeDto(
+    @SerialName("Contenido")
+    val contenido: String
 )
 
 @Serializable
@@ -328,6 +347,54 @@ class ChatRepository {
             )
     }
 
+    suspend fun obtenerInventarioCompartido(chatId: Long): MensajeDto? {
+        val registros = supabase
+            .from("Mensaje")
+            .select {
+                filter {
+                    eq("Chat_id", chatId)
+                    eq("es_producto", true)
+                }
+            }
+            .decodeList<MensajeDto>()
+
+        return registros.firstOrNull {
+            it.contenido.contains("\"productos\"")
+        }
+    }
+
+    suspend fun guardarInventarioCompartido(
+        chatId: Long,
+        contenido: String
+    ) {
+        val registroActual = obtenerInventarioCompartido(chatId)
+
+        if (registroActual == null) {
+            val usuarioId = obtenerUsuarioActualId()
+
+            supabase
+                .from("Mensaje")
+                .insert(
+                    NuevoMensajeDto(
+                        contenido = contenido,
+                        chatId = chatId,
+                        usuarioId = usuarioId,
+                        esProducto = true
+                    )
+                )
+        } else {
+            supabase
+                .from("Mensaje")
+                .update(ActualizarContenidoMensajeDto(contenido)) {
+                    filter {
+                        eq("Mensaje_id", registroActual.mensajeId)
+                        eq("Chat_id", chatId)
+                        eq("es_producto", true)
+                    }
+                }
+        }
+    }
+
     suspend fun obtenerUsuariosDelGrupo(chatId: Long): List<UsuarioChatDto> {
         val integrantes = supabase
             .from("Chat_Usuario")
@@ -371,6 +438,103 @@ class ChatRepository {
                     eq("Usuario_id", usuarioId)
                 }
             }
+    }
+
+    suspend fun agregarProductoInventarioCompartido(
+        chatId: Long,
+        productoId: Int,
+        cantidad: Int
+    ) {
+        supabase.postgrest.rpc(
+            "agregar_producto_inventario_compartido",
+            buildJsonObject {
+                put("p_chat_id", chatId)
+                put("p_producto_id", productoId.toLong())
+                put("p_cantidad", cantidad)
+            }
+        )
+    }
+
+    suspend fun actualizarExistenciasProductoCompartido(
+        chatId: Long,
+        productoId: Int,
+        cantidadNueva: Int
+    ) {
+        supabase.postgrest.rpc(
+            "actualizar_existencias_producto_compartido",
+            buildJsonObject {
+                put("p_chat_id", chatId)
+                put("p_producto_id", productoId.toLong())
+                put("p_cantidad_nueva", cantidadNueva)
+            }
+        )
+    }
+    suspend fun crearPropuestaCombo(
+        chatId: Long,
+        nombre: String,
+        descripcion: String,
+        precioVenta: Int,
+        componentes: Map<Int, Int>
+    ): Long {
+        require(componentes.isNotEmpty()) {
+            "Selecciona al menos un producto."
+        }
+
+        val parametros = buildJsonObject {
+            put("p_chat_id", chatId)
+            put("p_nombre", nombre.trim())
+            put("p_descripcion", descripcion.trim())
+            put("p_precio_venta", precioVenta)
+
+            put(
+                "p_componentes",
+                buildJsonArray {
+                    componentes.forEach { (productoId, cantidad) ->
+                        add(
+                            buildJsonObject {
+                                put("id", productoId)
+                                put("cantidad", cantidad)
+                            }
+                        )
+                    }
+                }
+            )
+        }
+
+        return supabase.postgrest
+            .rpc("crear_propuesta_combo", parametros)
+            .decodeAs<Long>()
+    }
+
+    suspend fun votarPropuestaCombo(
+        mensajeId: Long,
+        acepta: Boolean
+    ): String {
+        val respuesta = supabase.postgrest
+            .rpc(
+                "votar_propuesta_combo",
+                buildJsonObject {
+                    put("p_mensaje_id", mensajeId)
+                    put("p_acepta", acepta)
+                }
+            )
+            .decodeAs<JsonObject>()
+
+        return respuesta["estado"]
+            ?.jsonPrimitive
+            ?.content
+            ?: throw IllegalStateException(
+                "No se recibió el estado de la votación."
+            )
+    }
+
+    suspend fun aprobarPropuestaCombo(mensajeId: Long) {
+        supabase.postgrest.rpc(
+            "aprobar_propuesta_combo",
+            buildJsonObject {
+                put("p_mensaje_id", mensajeId)
+            }
+        )
     }
 }
 

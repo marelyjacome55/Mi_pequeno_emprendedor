@@ -230,6 +230,7 @@ fun ColaboracionesScreen(
 
                 val ultimoMensaje = repositorio
                     .obtenerMensajes(chat.chatId)
+                    .filterNot { it.esProducto }
                     .lastOrNull()
 
                 val textoMensaje = ultimoMensaje?.contenido
