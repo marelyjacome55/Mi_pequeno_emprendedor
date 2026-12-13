@@ -385,12 +385,14 @@ class MainActivity : ComponentActivity() {
                                                     alCambiarSeccion = { seccion ->
                                                         seccionActual = seccion
                                                     },
-                                                    alAbrirNotificaciones = { opcionConfiguracion = "Notificaciones" },
                                                     alAbrirOpcion = { opcion ->
                                                         if (opcion == "Cerrar sesión confirmada") {
                                                             scope.launch {
                                                                 try {
                                                                     repositorioAuth.cerrarSesion()
+                                                                } catch (_: Exception) {
+                                                                    // La sesión local ya se limpia en el repositorio.
+                                                                } finally {
                                                                     chatSeleccionado = null
                                                                     opcionConfiguracion = null
                                                                     mostrandoVenta = false
@@ -398,8 +400,6 @@ class MainActivity : ComponentActivity() {
                                                                     mostrandoBeluguia = false
                                                                     seccionActual = "Inicio"
                                                                     pantallaActual = "login"
-                                                                } catch (e: Exception) {
-                                                                    // Permanecer en la app si falla el cierre
                                                                 }
                                                             }
                                                         } else {

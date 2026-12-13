@@ -20,7 +20,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.ui.window.Dialog
+import com.example.mi_pequeno_emprendedor.feature.configuracion.presentation.viewmodel.ConfiguracionViewModel
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
 
 private val AzulPrincipal = Color(0xFF0057CE)
@@ -36,9 +38,11 @@ fun ConfiguracionScreen(
     modifier: Modifier = Modifier,
     alCambiarSeccion: (String) -> Unit = {},
     alAbrirMenu: () -> Unit = {},
-    alAbrirNotificaciones: () -> Unit = {},
     alAbrirOpcion: (String) -> Unit = {}
 ) {
+    val viewModel: ConfiguracionViewModel = viewModel()
+    val estadoConfig by viewModel.uiState.collectAsState()
+
     var mostrarDialogoCerrarSesion by remember {
         mutableStateOf(false)
     }
@@ -48,9 +52,7 @@ fun ConfiguracionScreen(
             .fillMaxSize()
             .background(FondoPantalla)
     ) {
-        EncabezadoConfiguracion(
-            alAbrirNotificaciones = alAbrirNotificaciones
-        )
+        EncabezadoConfiguracion()
 
         Column(
             modifier = Modifier
@@ -119,8 +121,13 @@ fun ConfiguracionScreen(
                 FilaConfiguracion(
                     icono = Icons.Default.Notifications,
                     titulo = "Notificaciones",
-                    alHacerClick = {
-                        alAbrirOpcion("Notificaciones")
+                    alHacerClick = null,
+                    trailing = {
+                        Switch(
+                            checked = estadoConfig.notificacionesActivadas,
+                            onCheckedChange = viewModel::cambiarNotificaciones,
+                            enabled = !estadoConfig.guardando && !estadoConfig.cargando
+                        )
                     }
                 )
 
@@ -176,83 +183,24 @@ fun ConfiguracionScreen(
 
 
 @Composable
-private fun EncabezadoConfiguracion(
-    alAbrirNotificaciones: () -> Unit
-) {
+private fun EncabezadoConfiguracion() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(AzulPrincipal)
             .statusBarsPadding()
             .height(84.dp)
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 20.dp),
+        verticalArrangement = Arrangement.Center
     ) {
-        // Título y notificaciones
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(36.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "Configuración",
-                color = Color.White,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f)
-            )
-
-            IconButton(
-                onClick = alAbrirNotificaciones,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Notifications,
-                    contentDescription = "Notificaciones",
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-        }
-
-        // Foto y saludo del usuario
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(bottom = 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFF3989EC)),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "M",
-                    color = Color.White,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-
-            Spacer(Modifier.width(8.dp))
-
-            Column {
-                Text(
-                    text = "Hola, Marely",
-                    color = Color.White,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        }
+        Text(
+            text = "Configuración",
+            color = Color.White,
+            fontSize = 21.sp,
+            fontWeight = FontWeight.Bold
+        )
     }
 }
-
-
 
 @Composable
 private fun TituloSeccionConfiguracion(
@@ -270,17 +218,24 @@ private fun TituloSeccionConfiguracion(
 private fun FilaConfiguracion(
     icono: ImageVector,
     titulo: String,
-    alHacerClick: () -> Unit,
+    alHacerClick: (() -> Unit)? = null,
     colorIcono: Color = AzulPrincipal,
     colorFondoIcono: Color = FondoIcono,
     colorTexto: Color = TextoPrincipal,
-    mostrarSeparador: Boolean = true
+    mostrarSeparador: Boolean = true,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     Column {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = alHacerClick)
+                .then(
+                    if (alHacerClick != null) {
+                        Modifier.clickable(onClick = alHacerClick)
+                    } else {
+                        Modifier
+                    }
+                )
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -309,12 +264,16 @@ private fun FilaConfiguracion(
                 modifier = Modifier.weight(1f)
             )
 
-            Icon(
-                imageVector = Icons.Default.ChevronRight,
-                contentDescription = null,
-                tint = TextoSecundario,
-                modifier = Modifier.size(23.dp)
-            )
+            if (trailing != null) {
+                trailing()
+            } else {
+                Icon(
+                    imageVector = Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = TextoSecundario,
+                    modifier = Modifier.size(23.dp)
+                )
+            }
         }
 
         if (mostrarSeparador) {

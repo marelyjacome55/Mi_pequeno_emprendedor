@@ -60,9 +60,13 @@ class AuthRepository(
         return cliente.auth.currentSessionOrNull() != null
     }
 
-    /** Cierra la sesión actual. */
+    /** Cierra la sesión actual, limpiando la sesión local aunque falle la red. */
     suspend fun cerrarSesion() {
-        cliente.auth.signOut()
+        try {
+            cliente.auth.signOut()
+        } finally {
+            runCatching { cliente.auth.clearSession() }
+        }
     }
 
     private suspend fun emailPorNickname(nickname: String): String? =
