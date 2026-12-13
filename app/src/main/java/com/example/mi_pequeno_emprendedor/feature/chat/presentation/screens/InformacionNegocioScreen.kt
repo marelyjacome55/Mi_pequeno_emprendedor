@@ -18,10 +18,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mi_pequeno_emprendedor.data.repository.NegocioRepository
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
+import com.example.mi_pequeno_emprendedor.ui.onboarding.validarNombreNegocio
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private val AzulNegocio = Color(0xFF0057CE)
 private val TextoNegocio = Color(0xFF0808AE)
@@ -56,6 +61,17 @@ fun InformacionNegocioScreen(
     var mostrarSelectorFecha by remember { mutableStateOf(false) }
     var mostrarConfirmacion by remember { mutableStateOf(false) }
 
+    val scope = rememberCoroutineScope()
+    val negocioRepository = remember { NegocioRepository() }
+
+    var cargando by remember { mutableStateOf(true) }
+    var errorCarga by remember { mutableStateOf<String?>(null) }
+    var recarga by remember { mutableIntStateOf(0) }
+    var guardando by remember { mutableStateOf(false) }
+    var errorGuardado by remember { mutableStateOf<String?>(null) }
+    var errorNombre by remember { mutableStateOf<String?>(null) }
+    var errorFecha by remember { mutableStateOf<String?>(null) }
+
     fun formatearFecha(fecha: Long?): String {
         return fecha?.let {
             Instant.ofEpochMilli(it)
@@ -65,7 +81,44 @@ fun InformacionNegocioScreen(
         } ?: "Sin registrar"
     }
 
+    fun isoAMillis(iso: String): Long? = runCatching {
+        LocalDate.parse(iso).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    }.getOrNull()
+
+    fun millisAIso(millis: Long): String =
+        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
+
+    fun fechaEsFutura(millis: Long): Boolean =
+        Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+            .isAfter(LocalDate.now())
+
+    LaunchedEffect(negocioRepository, recarga) {
+        cargando = true
+        errorCarga = null
+        try {
+            val negocio = negocioRepository.obtenerNegocio()
+            if (negocio != null) {
+                nombre = negocio.nombre
+                descripcion = negocio.descripcion.orEmpty()
+                direccion = negocio.direccion.orEmpty()
+                fechaCreacion = negocio.fecha_creacion?.let { isoAMillis(it) }
+                tienePuntoVenta = negocio.punto_venta
+            } else {
+                errorCarga = "No se encontró la información de tu negocio."
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            errorCarga = "No se pudo cargar la información del negocio."
+        } finally {
+            cargando = false
+        }
+    }
+
     fun iniciarEdicion() {
+        errorNombre = null
+        errorFecha = null
+        errorGuardado = null
         nombreEdicion = nombre
         descripcionEdicion = descripcion
         direccionEdicion = direccion
@@ -75,18 +128,50 @@ fun InformacionNegocioScreen(
     }
 
     fun cancelarEdicion() {
+        errorNombre = null
+        errorFecha = null
+        errorGuardado = null
         modoEdicion = false
     }
 
     fun guardarCambios() {
-        nombre = nombreEdicion.trim()
-        descripcion = descripcionEdicion.trim()
-        direccion = direccionEdicion.trim()
-        fechaCreacion = fechaEdicion
-        tienePuntoVenta = puntoVentaEdicion
+        val validacionNombre = validarNombreNegocio(nombreEdicion)
+        val validacionFecha = if (fechaEdicion != null && fechaEsFutura(fechaEdicion!!)) {
+            "La fecha no puede ser futura"
+        } else {
+            null
+        }
+        errorNombre = validacionNombre
+        errorFecha = validacionFecha
+        errorGuardado = null
+        if (validacionNombre != null || validacionFecha != null) return
 
-        modoEdicion = false
-        mostrarConfirmacion = true
+        guardando = true
+        scope.launch {
+            try {
+                negocioRepository.actualizarNegocio(
+                    nombre = nombreEdicion.trim(),
+                    descripcion = descripcionEdicion.trim(),
+                    direccion = direccionEdicion.trim(),
+                    fechaCreacion = fechaEdicion?.let { millisAIso(it) },
+                    puntoVenta = puntoVentaEdicion
+                )
+                nombre = nombreEdicion.trim()
+                descripcion = descripcionEdicion.trim()
+                    .ifBlank { "Mi pequeño emprendimiento!" }
+                direccion = direccionEdicion.trim()
+                fechaCreacion = fechaEdicion
+                tienePuntoVenta = puntoVentaEdicion
+                modoEdicion = false
+                mostrarConfirmacion = true
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                errorGuardado = "No se pudieron guardar los cambios. Intenta de nuevo."
+            } finally {
+                guardando = false
+            }
+        }
     }
 
     Column(
@@ -106,6 +191,26 @@ fun InformacionNegocioScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 20.dp)
         ) {
+            if (cargando) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = AzulNegocio
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+
+            errorCarga?.let { mensaje ->
+                Text(
+                    mensaje,
+                    color = Color(0xFFB42318),
+                    fontSize = 13.sp
+                )
+                TextButton(onClick = { recarga++ }) {
+                    Text("Reintentar", color = AzulNegocio)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+
             Text(
                 text = "Mi negocio",
                 color = TextoNegocio,
@@ -139,7 +244,8 @@ fun InformacionNegocioScreen(
                     etiqueta = "Nombre del negocio",
                     valor = nombreEdicion,
                     alCambiar = { nombreEdicion = it },
-                    placeholder = "Ej. Mi pequeño negocio"
+                    placeholder = "Ej. Mi pequeño negocio",
+                    error = errorNombre
                 )
 
                 Spacer(Modifier.height(16.dp))
@@ -207,6 +313,15 @@ fun InformacionNegocioScreen(
                     singleLine = true
                 )
 
+                errorFecha?.let {
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        it,
+                        color = Color(0xFFB42318),
+                        fontSize = 12.sp
+                    )
+                }
+
                 Spacer(Modifier.height(25.dp))
 
                 // Interruptor editable.
@@ -253,6 +368,15 @@ fun InformacionNegocioScreen(
 
             Spacer(Modifier.height(28.dp))
 
+            errorGuardado?.let {
+                Text(
+                    it,
+                    color = Color(0xFFB42318),
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.height(8.dp))
+            }
+
             if (modoEdicion) {
                 // Botones de edición.
                 Row(
@@ -278,6 +402,7 @@ fun InformacionNegocioScreen(
                         onClick = {
                             guardarCambios()
                         },
+                        enabled = !guardando,
                         modifier = Modifier
                             .weight(1f)
                             .height(52.dp),
@@ -287,7 +412,7 @@ fun InformacionNegocioScreen(
                         )
                     ) {
                         Text(
-                            "Guardar cambios",
+                            if (guardando) "Guardando..." else "Guardar cambios",
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -300,6 +425,7 @@ fun InformacionNegocioScreen(
                     onClick = {
                         iniciarEdicion()
                     },
+                    enabled = !cargando && errorCarga == null,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
@@ -389,7 +515,7 @@ fun InformacionNegocioScreen(
             },
             text = {
                 Text(
-                    "La información de tu negocio se actualizó en esta vista de prueba. Todavía no se ha guardado en la base de datos.",
+                    "La información de tu negocio se guardó correctamente.",
                     color = GrisNegocio
                 )
             },
@@ -498,7 +624,8 @@ private fun CampoInformacionNegocio(
     valor: String,
     alCambiar: (String) -> Unit,
     placeholder: String,
-    esMultilinea: Boolean = false
+    esMultilinea: Boolean = false,
+    error: String? = null
 ) {
     Column {
         Text(
@@ -523,6 +650,8 @@ private fun CampoInformacionNegocio(
             singleLine = !esMultilinea,
             minLines = if (esMultilinea) 3 else 1,
             maxLines = if (esMultilinea) 4 else 1,
+            isError = error != null,
+            supportingText = error?.let { { Text(it) } },
             shape = RoundedCornerShape(13.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = AzulNegocio,
