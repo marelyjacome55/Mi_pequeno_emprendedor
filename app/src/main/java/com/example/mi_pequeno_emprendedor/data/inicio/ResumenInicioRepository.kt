@@ -19,4 +19,9 @@ class ResumenInicioRepository {
             .rpc("mi_resumen_ventas_hoy")
             .decodeSingle<ResumenVentasHoy>()
     }
+
+    suspend fun obtenerUsuarioId(): Long? =
+        SupabaseConfig.client.postgrest
+            .rpc("mi_usuario_id")
+            .decodeAsOrNull<Long>()
 }

@@ -413,6 +413,7 @@ class MainActivity : ComponentActivity() {
                                                     alAbrirChat = { id, nombre ->
                                                         chatSeleccionado = id to nombre
                                                     },
+                                                    alAbrirNotificaciones = { opcionConfiguracion = "Notificaciones" },
                                                     chatsFijadosIniciales = chatsFijados,
                                                     alCambiarAnclaje = { id, fijado ->
                                                         chatsFijados = if (fijado) {

@@ -1,6 +1,7 @@
 
 package com.example.mi_pequeno_emprendedor.ui.inicio
 
+import com.example.mi_pequeno_emprendedor.core.supabase.SupabaseConfig
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -62,6 +63,17 @@ fun InicioScreen(
     alAbrirInventario: () -> Unit = {},
     alAbrirHistorial: () -> Unit = {}
 ) {
+    val nombreUsuario = remember {
+        SupabaseConfig.client.auth.currentUserOrNull()
+            ?.userMetadata
+            ?.get("nombre")
+            ?.jsonPrimitive
+            ?.contentOrNull
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() }
+            ?: "Usuario"
+    }
+    var idUsuario by remember { mutableStateOf<Long?>(null) }
 
     // =====================================
     // ACTIVIDADES RECIENTES
@@ -137,6 +149,12 @@ fun InicioScreen(
 
     var errorResumen by remember {
         mutableStateOf(false)
+    }
+
+    LaunchedEffect(resumenRepository) {
+        idUsuario = runCatching {
+            resumenRepository.obtenerUsuarioId()
+        }.getOrNull()
     }
 
     LaunchedEffect(resumenRepository) {
@@ -217,28 +235,30 @@ fun InicioScreen(
                     .height(84.dp)
                     .padding(horizontal = 20.dp)
             ) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxSize(),
-                    verticalAlignment = Alignment.CenterVertically
+                    verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        "Inicio",
+                        "Hola, $nombreUsuario",
                         color = Color.White,
                         fontSize = 21.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.weight(1f)
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    Icon(
-                        imageVector = Icons.Default.NotificationsNone,
-                        contentDescription = "Notificaciones",
-                        tint = Color.White,
-                        modifier = Modifier.size(26.dp)
+                    Text(
+                        "ID de usuario: ${idUsuario ?: "—"}",
+                        color = Color.White.copy(alpha = 0.8f),
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
             Spacer(
-                Modifier.height(20.dp)
+                Modifier.height(12.dp)
             )
 
             // =====================================
@@ -297,7 +317,7 @@ fun InicioScreen(
             }
 
             Spacer(
-                Modifier.height(25.dp)
+                Modifier.height(14.dp)
             )
 
             // =====================================
@@ -331,7 +351,7 @@ fun InicioScreen(
             }
 
             Spacer(
-                Modifier.height(10.dp)
+                Modifier.height(6.dp)
             )
 
             when {
@@ -428,18 +448,15 @@ fun InicioScreen(
                 }
             }
 
-            Spacer(
-                Modifier.height(20.dp)
-            )
-
-            // =====================================
-            // DESLIZAR PARA REALIZAR VENTA
-            // =====================================
-
-            AccesoVentaDeslizable(
-                alRealizarVenta = alRealizarVenta
-            )
         }
+
+        // =====================================
+        // DESLIZAR PARA REALIZAR VENTA (FIJO ABAJO)
+        // =====================================
+
+        AccesoVentaDeslizable(
+            alRealizarVenta = alRealizarVenta
+        )
 
         // Navegación inferior del equipo.
         NavegacionInferior(
@@ -469,10 +486,10 @@ private fun TarjetaResumenInicio(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(190.dp)
+                .height(128.dp)
                 .padding(
                     horizontal = 4.dp,
-                    vertical = 13.dp
+                    vertical = 6.dp
                 ),
             horizontalAlignment =
                 Alignment.CenterHorizontally
@@ -480,7 +497,7 @@ private fun TarjetaResumenInicio(
 
             Box(
                 modifier = Modifier
-                    .size(47.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
                     .background(
                         colorIcono.copy(alpha = 0.10f)
@@ -492,19 +509,19 @@ private fun TarjetaResumenInicio(
                     imageVector = icono,
                     contentDescription = null,
                     tint = colorIcono,
-                    modifier = Modifier.size(25.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
 
             Spacer(
-                Modifier.height(14.dp)
+                Modifier.height(6.dp)
             )
 
             Text(
                 text = titulo,
                 color = AzulTextoInicio,
-                fontSize = 11.sp,
-                lineHeight = 13.sp,
+                fontSize = 10.sp,
+                lineHeight = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
@@ -512,13 +529,13 @@ private fun TarjetaResumenInicio(
             )
 
             Spacer(
-                Modifier.height(10.dp)
+                Modifier.height(4.dp)
             )
 
             Text(
                 text = descripcion,
-                fontSize = 10.sp,
-                lineHeight = 13.sp,
+                fontSize = 9.sp,
+                lineHeight = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (
                     descripcion == "..." ||
@@ -542,7 +559,7 @@ private fun TarjetaResumenInicio(
 
                 Box(
                     modifier = Modifier
-                        .size(29.dp)
+                        .size(20.dp)
                         .clip(CircleShape)
                         .background(Color.White),
                     contentAlignment = Alignment.Center
@@ -553,7 +570,7 @@ private fun TarjetaResumenInicio(
                             Icons.Default.ArrowForward,
                         contentDescription = null,
                         tint = AzulTextoInicio,
-                        modifier = Modifier.size(19.dp)
+                        modifier = Modifier.size(13.dp)
                     )
                 }
             }
@@ -626,14 +643,14 @@ private fun FilaActividadInicio(
             .clickable(onClick = alPulsar)
             .padding(
                 horizontal = 12.dp,
-                vertical = 15.dp
+                vertical = 8.dp
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
 
         Box(
             modifier = Modifier
-                .size(46.dp)
+                .size(34.dp)
                 .clip(CircleShape)
                 .background(
                     colorIcono.copy(alpha = 0.10f)
@@ -645,12 +662,12 @@ private fun FilaActividadInicio(
                 imageVector = icono,
                 contentDescription = null,
                 tint = colorIcono,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
 
         Spacer(
-            Modifier.width(12.dp)
+            Modifier.width(8.dp)
         )
 
         Column(
@@ -661,7 +678,7 @@ private fun FilaActividadInicio(
                 text = registro.titulo,
                 color = AzulTextoInicio,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -669,13 +686,13 @@ private fun FilaActividadInicio(
             Text(
                 text = registro.nombre_producto,
                 color = AzulTextoInicio,
-                fontSize = 13.sp,
+                fontSize = 11.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
 
             Spacer(
-                Modifier.height(5.dp)
+                Modifier.height(2.dp)
             )
 
             Text(
@@ -683,7 +700,7 @@ private fun FilaActividadInicio(
                     .replace("T", " ")
                     .take(16),
                 color = Color(0xFF8A94A8),
-                fontSize = 11.sp
+                fontSize = 9.sp
             )
         }
 
@@ -700,12 +717,12 @@ private fun FilaActividadInicio(
                 } else {
                     RojoInicio
                 },
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold
             )
 
             Spacer(
-                Modifier.width(7.dp)
+                Modifier.width(6.dp)
             )
         }
 
@@ -713,7 +730,7 @@ private fun FilaActividadInicio(
             imageVector = Icons.Default.ArrowForward,
             contentDescription = "Ver historial",
             tint = Color(0xFF818CA2),
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(14.dp)
         )
     }
 }
@@ -738,7 +755,7 @@ private fun AccesoVentaDeslizable(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(230.dp)
+            .height(150.dp)
             .pointerInput(Unit) {
 
                 detectVerticalDragGestures(
@@ -829,7 +846,7 @@ private fun AccesoVentaDeslizable(
             horizontalAlignment =
                 Alignment.CenterHorizontally,
             modifier = Modifier.padding(
-                bottom = 20.dp
+                bottom = 8.dp
             )
         ) {
 
@@ -838,7 +855,7 @@ private fun AccesoVentaDeslizable(
                     Icons.Default.KeyboardArrowUp,
                 contentDescription = null,
                 tint = Color(0xFF0066FF),
-                modifier = Modifier.size(59.dp)
+                modifier = Modifier.size(40.dp)
             )
 
             Icon(
@@ -847,8 +864,8 @@ private fun AccesoVentaDeslizable(
                 contentDescription = null,
                 tint = Color(0xFF6CA8FF),
                 modifier = Modifier
-                    .size(49.dp)
-                    .offset(y = (-20).dp)
+                    .size(34.dp)
+                    .offset(y = (-14).dp)
             )
 
             Icon(
@@ -857,19 +874,19 @@ private fun AccesoVentaDeslizable(
                 contentDescription = null,
                 tint = Color(0xFFB5D6FF),
                 modifier = Modifier
-                    .size(39.dp)
-                    .offset(y = (-39).dp)
+                    .size(27.dp)
+                    .offset(y = (-27).dp)
             )
 
             Text(
-                text = "Desliza para arriba\ny realiza una venta",
+                text = "Desliza para arriba y realiza una venta",
                 color = Color(0xFF0066FF),
-                fontSize = 21.sp,
-                lineHeight = 27.sp,
+                fontSize = 16.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.offset(
-                    y = (-20).dp
+                    y = (-10).dp
                 )
             )
         }
