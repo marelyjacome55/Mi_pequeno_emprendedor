@@ -282,7 +282,10 @@ fun VentaScreen(onCerrar: () -> Unit = {}, viewModel: VentaViewModel = viewModel
                         TarjetaProducto(
                             producto = producto,
                             onAgregar = {
-                                cantidades[producto.id] = (cantidades[producto.id] ?: 0) + 1
+                                val actual = cantidades[producto.id] ?: 0
+                                if (producto.stock > 0 && actual < producto.stock) {
+                                    cantidades[producto.id] = actual + 1
+                                }
                             },
                             onEliminar = { cantidades.remove(producto.id) }
                         )
@@ -499,6 +502,13 @@ fun VentaScreen(onCerrar: () -> Unit = {}, viewModel: VentaViewModel = viewModel
                 val actual = cantidades[id] ?: 0
                 if (actual <= 1) cantidades.remove(id) else cantidades[id] = actual - 1
             },
+            onAgregar = { id ->
+                val producto = db.productos.find { it.id == id }
+                val actual = cantidades[id] ?: 0
+                if (producto != null && producto.stock > 0 && actual < producto.stock) {
+                    cantidades[id] = actual + 1
+                }
+            },
             onEliminar = { id -> cantidades.remove(id) },
             onCerrar = { mostrarSeleccionados = false }
         )
@@ -540,19 +550,6 @@ private fun CabeceraVenta(onCerrar: () -> Unit) {
             maxLines = 1,
             modifier = Modifier.weight(1f)
         )
-        Surface(
-            color = Color.White.copy(alpha = 0.18f),
-            shape = RoundedCornerShape(50),
-            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.45f))
-        ) {
-            Text(
-                "Escanear",
-                color = Color.White,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-            )
-        }
         IconButton(onClick = onCerrar) {
             Text("✕", color = Color.White, style = MaterialTheme.typography.titleLarge)
         }
@@ -613,28 +610,34 @@ private fun TarjetaProducto(
     onAgregar: () -> Unit,
     onEliminar: () -> Unit
 ) {
+    val agotado = producto.stock <= 0
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, BordeCampo),
+        color = if (agotado) RojoEtiqueta else Color.White,
+        border = BorderStroke(1.dp, if (agotado) RojoTexto else BordeCampo),
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
-                onClick = onAgregar,
-                onLongClick = onEliminar
+                onClick = { if (!agotado) onAgregar() },
+                onLongClick = { if (!agotado) onEliminar() }
             )
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Inicial(producto.nombre, 72.dp)
+            Inicial(
+                producto.nombre,
+                72.dp,
+                colorFondo = if (agotado) RojoEtiqueta else AzulEtiqueta,
+                colorTexto = if (agotado) RojoTexto else AzulTexto
+            )
             Spacer(Modifier.height(12.dp))
             Text(
                 producto.nombre,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                color = AzulTexto,
+                color = if (agotado) RojoTexto else AzulTexto,
                 textAlign = TextAlign.Center,
                 maxLines = 2
             )
@@ -643,6 +646,14 @@ private fun TarjetaProducto(
                 style = MaterialTheme.typography.bodySmall,
                 color = TextoSecundario
             )
+            if (agotado) {
+                Text(
+                    "Agotado",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = RojoTexto
+                )
+            }
         }
     }
 }
@@ -671,18 +682,23 @@ private fun TarjetaTotal(total: Int) {
 }
 
 @Composable
-internal fun Inicial(nombre: String, tamano: Dp) {
+internal fun Inicial(
+    nombre: String,
+    tamano: Dp,
+    colorFondo: Color = AzulEtiqueta,
+    colorTexto: Color = AzulTexto
+) {
     Box(
         modifier = Modifier
             .size(tamano)
-            .background(AzulEtiqueta, CircleShape),
+            .background(colorFondo, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         Text(
             nombre.take(1),
             style = if (tamano > 50.dp) MaterialTheme.typography.headlineMedium
             else MaterialTheme.typography.titleMedium,
-            color = AzulTexto,
+            color = colorTexto,
             fontWeight = FontWeight.Bold
         )
     }

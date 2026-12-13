@@ -1232,6 +1232,7 @@ internal fun DialogoProductosSeleccionados(
     cantidades: Map<Long, Int>,
     productos: List<ProductoVenta>,
     onRestar: (Long) -> Unit,
+    onAgregar: (Long) -> Unit,
     onEliminar: (Long) -> Unit,
     onCerrar: () -> Unit
 ) {
@@ -1260,7 +1261,7 @@ internal fun DialogoProductosSeleccionados(
                     }
                 }
                 Text(
-                    "1 toque resta 1 · Mantener presionado elimina el producto",
+                    "Usa − y + para cambiar la cantidad · Mantener presionado elimina el producto",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextoSecundario
                 )
@@ -1284,6 +1285,7 @@ internal fun DialogoProductosSeleccionados(
                                 producto = producto,
                                 cantidad = entrada.value,
                                 onRestar = { onRestar(entrada.key) },
+                                onAgregar = { onAgregar(entrada.key) },
                                 onEliminar = { onEliminar(entrada.key) }
                             )
                         }
@@ -1311,31 +1313,38 @@ private fun FilaSeleccionado(
     producto: ProductoVenta,
     cantidad: Int,
     onRestar: () -> Unit,
+    onAgregar: () -> Unit,
     onEliminar: () -> Unit
 ) {
+    val agotado = producto.stock <= 0
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, BordeCampo),
+        color = if (agotado) RojoEtiqueta else Color.White,
+        border = BorderStroke(1.dp, if (agotado) RojoTexto else BordeCampo),
         modifier = Modifier
             .fillMaxWidth()
             .combinedClickable(
-                onClick = onRestar,
+                onClick = {},
                 onLongClick = onEliminar
             )
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Inicial(producto.nombre, 40.dp)
+            Inicial(
+                producto.nombre,
+                40.dp,
+                colorFondo = if (agotado) RojoEtiqueta else AzulEtiqueta,
+                colorTexto = if (agotado) RojoTexto else AzulTexto
+            )
             Spacer(Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     producto.nombre,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = AzulTexto,
+                    color = if (agotado) RojoTexto else AzulTexto,
                     maxLines = 1
                 )
                 Text(
@@ -1345,18 +1354,48 @@ private fun FilaSeleccionado(
                     maxLines = 1
                 )
             }
-            Surface(
-                color = AzulEtiqueta,
-                shape = RoundedCornerShape(50)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                BotonCantidad(texto = "−", onClick = onRestar, habilitado = true)
                 Text(
-                    "x$cantidad",
-                    style = MaterialTheme.typography.labelLarge,
+                    cantidad.toString(),
+                    style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
-                    color = AzulBotones,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                    color = if (agotado) RojoTexto else AzulTexto,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.width(24.dp)
+                )
+                BotonCantidad(
+                    texto = "+",
+                    onClick = onAgregar,
+                    habilitado = producto.stock > cantidad
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun BotonCantidad(
+    texto: String,
+    onClick: () -> Unit,
+    habilitado: Boolean
+) {
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(if (habilitado) AzulEtiqueta else Color(0xFFF0F2F5))
+            .clickable(enabled = habilitado, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            texto,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = if (habilitado) AzulBotones else TextoSecundario.copy(alpha = 0.5f)
+        )
     }
 }
