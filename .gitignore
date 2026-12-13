@@ -13,3 +13,7 @@
 .externalNativeBuild
 .cxx
 local.properties
+.opencode/.idea/
+.kotlin/
+.vscode/
+build/
