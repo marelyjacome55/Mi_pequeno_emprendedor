@@ -94,18 +94,28 @@ class MainActivity : ComponentActivity() {
 
                 // Botón físico Atrás de Android
                 BackHandler(
-                    enabled = pantallaActual == "app" && (pantallaInventario != null || mostrandoBeluguia)
+                    enabled = pantallaActual == "app" && (
+                            mostrandoVenta ||
+                                    mostrandoBeluguia ||
+                                    pantallaInventario != null ||
+                                    chatSeleccionado != null ||
+                                    opcionConfiguracion != null
+                            )
                 ) {
-                    if (mostrandoBeluguia) {
-                        mostrandoBeluguia = false
-                    } else {
-                        pantallaInventario = when (pantallaInventario) {
-                            "detalle" -> origenDetalle
-                            "carpeta" -> "inventario"
-                            "inventario" -> null
-                            "historial" -> null
-                            else -> null
+                    when {
+                        mostrandoVenta -> mostrandoVenta = false
+                        mostrandoBeluguia -> mostrandoBeluguia = false
+                        pantallaInventario != null -> {
+                            pantallaInventario = when (pantallaInventario) {
+                                "detalle" -> origenDetalle
+                                "carpeta" -> "inventario"
+                                "inventario" -> null
+                                "historial" -> null
+                                else -> null
+                            }
                         }
+                        chatSeleccionado != null -> chatSeleccionado = null
+                        opcionConfiguracion != null -> opcionConfiguracion = null
                     }
                 }
 
