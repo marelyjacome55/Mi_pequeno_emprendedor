@@ -15,6 +15,8 @@ data class LoginUiState(
     val password: String = "",
     val mostrarPassword: Boolean = false,
     val cargando: Boolean = false,
+    val errorNickname: String? = null,
+    val errorPassword: String? = null,
     val error: String? = null,
     val exito: Boolean = false
 )
@@ -26,14 +28,34 @@ class LoginViewModel(
     private val _uiState = MutableStateFlow(LoginUiState())
     val uiState: StateFlow<LoginUiState> = _uiState.asStateFlow()
 
-    fun onNicknameChange(valor: String) = _uiState.update { it.copy(nickname = valor, error = null) }
-    fun onPasswordChange(valor: String) = _uiState.update { it.copy(password = valor, error = null) }
+    fun onNicknameChange(valor: String) = _uiState.update {
+        it.copy(
+            nickname = valor.filter { c -> c.isLetterOrDigit() },
+            errorNickname = null,
+            error = null
+        )
+    }
+    fun onPasswordChange(valor: String) = _uiState.update {
+        it.copy(password = valor, errorPassword = null, error = null)
+    }
     fun alternarPassword() = _uiState.update { it.copy(mostrarPassword = !it.mostrarPassword) }
 
     fun iniciarSesion() {
         val estado = _uiState.value
-        if (estado.nickname.isBlank() || estado.password.isBlank()) {
-            _uiState.update { it.copy(error = "Ingresa tu nickname y contraseña") }
+        val errorNickname = when {
+            estado.nickname.isBlank() -> "Ingresa tu nickname"
+            !estado.nickname.all { it.isLetterOrDigit() } -> "Solo letras y números"
+            else -> null
+        }
+        val errorPassword = if (estado.password.isBlank()) "Ingresa tu contraseña" else null
+        if (errorNickname != null || errorPassword != null) {
+            _uiState.update {
+                it.copy(
+                    errorNickname = errorNickname,
+                    errorPassword = errorPassword,
+                    error = null
+                )
+            }
             return
         }
         viewModelScope.launch {

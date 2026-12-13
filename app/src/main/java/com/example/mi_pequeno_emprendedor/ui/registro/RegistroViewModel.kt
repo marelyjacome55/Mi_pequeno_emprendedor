@@ -32,15 +32,41 @@ class RegistroViewModel(
     private val _uiState = MutableStateFlow(RegistroUiState())
     val uiState: StateFlow<RegistroUiState> = _uiState.asStateFlow()
 
-    fun onNombreChange(valor: String) = _uiState.update { it.copy(nombre = valor) }
-    fun onApellidoChange(valor: String) = _uiState.update { it.copy(apellido = valor) }
-    fun onNicknameChange(valor: String) = _uiState.update { it.copy(nickname = valor) }
-    fun onFechaNacimientoChange(valor: String) = _uiState.update { it.copy(fechaNacimiento = valor) }
-    fun onEmailChange(valor: String) = _uiState.update { it.copy(email = valor) }
+    fun onNombreChange(valor: String) = _uiState.update {
+        it.copy(
+            nombre = valor.filter { c -> c.isLetter() || c == ' ' },
+            errores = it.errores.copy(nombre = null)
+        )
+    }
+    fun onApellidoChange(valor: String) = _uiState.update {
+        it.copy(
+            apellido = valor.filter { c -> c.isLetter() || c == ' ' },
+            errores = it.errores.copy(apellido = null)
+        )
+    }
+    fun onNicknameChange(valor: String) = _uiState.update {
+        it.copy(
+            nickname = valor.filter { c -> c.isLetterOrDigit() },
+            errores = it.errores.copy(nickname = null)
+        )
+    }
+    fun onFechaNacimientoChange(valor: String) = _uiState.update {
+        it.copy(
+            fechaNacimiento = valor,
+            errores = it.errores.copy(fechaNacimiento = null)
+        )
+    }
+    fun onEmailChange(valor: String) = _uiState.update {
+        it.copy(
+            email = valor,
+            errores = it.errores.copy(email = null)
+        )
+    }
     fun onPasswordChange(valor: String) = _uiState.update {
         it.copy(
             password = valor,
             errores = it.errores.copy(
+                password = null,
                 confirmacionPassword = errorConfirmacion(valor, it.confirmacionPassword)
             )
         )

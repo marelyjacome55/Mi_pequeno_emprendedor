@@ -95,7 +95,7 @@ fun LoginScreen(
         Campo(
             etiqueta = "Nickname",
             valor = estado.nickname,
-            error = null,
+            error = estado.errorNickname,
             onValorChange = viewModel::onNicknameChange,
             modifier = Modifier.fillMaxWidth()
         )
@@ -103,7 +103,7 @@ fun LoginScreen(
         Campo(
             etiqueta = "Contraseña",
             valor = estado.password,
-            error = null,
+            error = estado.errorPassword,
             onValorChange = viewModel::onPasswordChange,
             esPassword = !estado.mostrarPassword,
             teclado = KeyboardType.Password,
