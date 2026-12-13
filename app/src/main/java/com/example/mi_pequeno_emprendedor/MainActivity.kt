@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 
 import com.example.mi_pequeno_emprendedor.data.auth.AuthRepository
+import com.example.mi_pequeno_emprendedor.data.onboarding.OnboardingRepository
 import com.example.mi_pequeno_emprendedor.feature.beluguia.presentation.components.BeluguiaFloatingButton
 import com.example.mi_pequeno_emprendedor.feature.beluguia.presentation.screens.BeluguiaScreen
 import com.example.mi_pequeno_emprendedor.feature.chat.presentation.screens.ChatConversacionScreen
@@ -33,6 +34,7 @@ import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.screen
 import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.viewmodel.InventarioViewModel
 import com.example.mi_pequeno_emprendedor.ui.inicio.InicioScreen
 import com.example.mi_pequeno_emprendedor.ui.login.LoginScreen
+import com.example.mi_pequeno_emprendedor.ui.onboarding.OnboardingScreen
 import com.example.mi_pequeno_emprendedor.ui.registro.RegistroScreen
 import com.example.mi_pequeno_emprendedor.ui.theme.Mi_pequeno_emprendedorTheme
 import com.example.mi_pequeno_emprendedor.ui.venta.VentaScreen
@@ -54,6 +56,7 @@ class MainActivity : ComponentActivity() {
             Mi_pequeno_emprendedorTheme {
 
                 val repositorioAuth = remember { AuthRepository() }
+                val onboardingRepo = remember { OnboardingRepository() }
                 val scope = rememberCoroutineScope()
 
                 // =====================================
@@ -85,7 +88,14 @@ class MainActivity : ComponentActivity() {
                 // =====================================
                 LaunchedEffect(Unit) {
                     pantallaActual = try {
-                        if (repositorioAuth.haySesionActiva()) "app" else "login"
+                        if (repositorioAuth.haySesionActiva()) {
+                            val necesita = runCatching {
+                                onboardingRepo.necesitaOnboarding()
+                            }.getOrDefault(false)
+                            if (necesita) "onboarding" else "app"
+                        } else {
+                            "login"
+                        }
                     } catch (e: Exception) {
                         "login"
                     }
@@ -143,11 +153,19 @@ class MainActivity : ComponentActivity() {
                         pantallaActual == "login" -> {
                             LoginScreen(
                                 onIniciado = {
-                                    pantallaActual = "app"
-                                    seccionActual = "Inicio"
-                                    mostrandoVenta = false
-                                    pantallaInventario = null
-                                    mostrandoBeluguia = false
+                                    scope.launch {
+                                        cargandoSesion = true
+                                        val necesita = runCatching {
+                                            onboardingRepo.necesitaOnboarding()
+                                        }.getOrDefault(false)
+                                        pantallaActual =
+                                            if (necesita) "onboarding" else "app"
+                                        seccionActual = "Inicio"
+                                        mostrandoVenta = false
+                                        pantallaInventario = null
+                                        mostrandoBeluguia = false
+                                        cargandoSesion = false
+                                    }
                                 },
                                 onRegistrarse = {
                                     pantallaActual = "registro"
@@ -161,6 +179,22 @@ class MainActivity : ComponentActivity() {
                         pantallaActual == "registro" -> {
                             RegistroScreen(
                                 onRegistrado = {
+                                    pantallaActual = "onboarding"
+                                    seccionActual = "Inicio"
+                                    mostrandoVenta = false
+                                    pantallaInventario = null
+                                    mostrandoBeluguia = false
+                                }
+                            )
+                        }
+
+                        // =====================================
+                        // ONBOARDING DEL NEGOCIO
+                        // =====================================
+                        pantallaActual == "onboarding" -> {
+
+                            OnboardingScreen(
+                                onCompletado = {
                                     pantallaActual = "app"
                                     seccionActual = "Inicio"
                                     mostrandoVenta = false
