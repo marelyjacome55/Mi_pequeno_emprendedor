@@ -50,11 +50,16 @@ import com.example.mi_pequeno_emprendedor.ui.theme.TextoSecundario
 
 @Composable
 fun LoginScreen(
+    onIniciado: () -> Unit,
     onRegistrarse: () -> Unit,
     onRequiereVerificacion: (String, Boolean) -> Unit = { _, _ -> },
     viewModel: LoginViewModel = viewModel()
 ) {
     val estado by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(estado.exito) {
+        if (estado.exito) onIniciado()
+    }
 
     LaunchedEffect(estado.correoNoConfirmado) {
         estado.correoNoConfirmado?.let { correo ->

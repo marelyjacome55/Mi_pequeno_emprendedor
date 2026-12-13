@@ -167,6 +167,27 @@ class MainActivity : ComponentActivity() {
                         // =====================================
                         pantallaActual == "login" -> {
                             LoginScreen(
+                                onIniciado = {
+                                    scope.launch {
+                                        cargandoSesion = true
+                                        prefs.edit()
+                                            .remove("correo_pendiente")
+                                            .remove("verificacion_login")
+                                            .apply()
+                                        correoVerificacion = null
+                                        esLoginVerificacion = false
+                                        val necesita = runCatching {
+                                            onboardingRepo.necesitaOnboarding()
+                                        }.getOrDefault(false)
+                                        pantallaActual =
+                                            if (necesita) "onboarding" else "app"
+                                        seccionActual = "Inicio"
+                                        mostrandoVenta = false
+                                        pantallaInventario = null
+                                        mostrandoBeluguia = false
+                                        cargandoSesion = false
+                                    }
+                                },
                                 onRegistrarse = {
                                     pantallaActual = "registro"
                                 },

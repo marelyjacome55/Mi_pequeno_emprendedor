@@ -21,7 +21,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import com.example.mi_pequeno_emprendedor.data.auth.AuthRepository
+import com.example.mi_pequeno_emprendedor.data.configuracion.ConfiguracionRepository
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
+import com.example.mi_pequeno_emprendedor.ui.registro.errorConfirmacion
+import com.example.mi_pequeno_emprendedor.ui.registro.errorPassword
 
 private val AzulSeguridad = Color(0xFF0057CE)
 private val TextoSeguridad = Color(0xFF0808AE)
@@ -38,22 +44,51 @@ fun SeguridadScreen(
     alCambiarSeccion: (String) -> Unit = {},
     alAbrirNotificaciones: () -> Unit = {}
 ) {
-    var nuevoCorreo by rememberSaveable { mutableStateOf("") }
-    var confirmarCorreo by rememberSaveable { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val configuracionRepository = remember { ConfiguracionRepository() }
+    val authRepository = remember { AuthRepository() }
+
+    var dobleFactor by remember { mutableStateOf(true) }
+    var cargando2fa by remember { mutableStateOf(true) }
+    var guardando2fa by remember { mutableStateOf(false) }
 
     var contrasenaActual by rememberSaveable { mutableStateOf("") }
     var nuevaContrasena by rememberSaveable { mutableStateOf("") }
     var confirmarContrasena by rememberSaveable { mutableStateOf("") }
 
-    var errorCorreo by rememberSaveable { mutableStateOf("") }
     var errorContrasena by rememberSaveable { mutableStateOf("") }
-
-    var mostrarConfirmacionCorreo by remember { mutableStateOf(false) }
+    var guardandoContrasena by remember { mutableStateOf(false) }
     var mostrarConfirmacionContrasena by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        dobleFactor = runCatching {
+            configuracionRepository.obtener2faActivado()
+        }.getOrDefault(true)
+        cargando2fa = false
+    }
+
+    fun cambiar2fa(activa: Boolean) {
+        if (guardando2fa) return
+        val anterior = dobleFactor
+        dobleFactor = activa
+        guardando2fa = true
+        scope.launch {
+            try {
+                configuracionRepository.actualizar2fa(activa)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                dobleFactor = anterior
+            } finally {
+                guardando2fa = false
+            }
+        }
+    }
 
     Column(
         modifier = modifier
             .fillMaxSize()
+            .imePadding()
             .background(FondoSeguridad)
     ) {
         EncabezadoSeguridad(
@@ -85,9 +120,9 @@ fun SeguridadScreen(
 
             Spacer(Modifier.height(25.dp))
 
-            // CAMBIO DE CORREO
+            // VERIFICACIÓN EN DOS PASOS
             Text(
-                text = "Correo electrónico",
+                text = "Verificación en dos pasos",
                 color = TextoSeguridad,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.SemiBold
@@ -96,103 +131,45 @@ fun SeguridadScreen(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                text = "El correo asociado a tu cuenta se mostrará aquí cuando esté disponible.",
+                text = "Pide un código al iniciar sesión además de tu contraseña.",
                 color = GrisSeguridad,
                 fontSize = 13.sp
             )
 
             Spacer(Modifier.height(12.dp))
 
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(
                         FondoAzulSeguridad,
                         RoundedCornerShape(13.dp)
                     )
-                    .padding(15.dp)
+                    .padding(15.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    "Correo actual",
-                    color = TextoSeguridad,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "2FA con correo",
+                        color = TextoSeguridad,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (dobleFactor) {
+                            "Se pedirá un código de 6 dígitos al iniciar sesión."
+                        } else {
+                            "No se pedirá código al iniciar sesión."
+                        },
+                        color = GrisSeguridad,
+                        fontSize = 12.sp
+                    )
+                }
+                Switch(
+                    checked = dobleFactor,
+                    onCheckedChange = { cambiar2fa(it) },
+                    enabled = !cargando2fa && !guardando2fa
                 )
-
-                Spacer(Modifier.height(5.dp))
-
-                Text(
-                    "No disponible en esta vista de prueba",
-                    color = GrisSeguridad,
-                    fontSize = 14.sp
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            CampoSeguridad(
-                etiqueta = "Nuevo correo electrónico",
-                valor = nuevoCorreo,
-                alCambiar = {
-                    nuevoCorreo = it
-                    errorCorreo = ""
-                },
-                placeholder = "ejemplo@correo.com",
-                tipo = KeyboardType.Email
-            )
-
-            Spacer(Modifier.height(14.dp))
-
-            CampoSeguridad(
-                etiqueta = "Confirmar nuevo correo",
-                valor = confirmarCorreo,
-                alCambiar = {
-                    confirmarCorreo = it
-                    errorCorreo = ""
-                },
-                placeholder = "Escribe nuevamente tu correo",
-                tipo = KeyboardType.Email
-            )
-
-            if (errorCorreo.isNotEmpty()) {
-                Text(
-                    errorCorreo,
-                    color = RojoSeguridad,
-                    fontSize = 12.sp,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            Button(
-                onClick = {
-                    errorCorreo = when {
-                        nuevoCorreo.isBlank() || confirmarCorreo.isBlank() ->
-                            "Completa ambos campos."
-
-                        !nuevoCorreo.contains("@") || !nuevoCorreo.contains(".") ->
-                            "Ingresa un correo válido."
-
-                        nuevoCorreo.trim() != confirmarCorreo.trim() ->
-                            "Los correos electrónicos no coinciden."
-
-                        else -> ""
-                    }
-
-                    if (errorCorreo.isEmpty()) {
-                        mostrarConfirmacionCorreo = true
-                    }
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(50.dp),
-                shape = RoundedCornerShape(13.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AzulSeguridad
-                )
-            ) {
-                Text("Actualizar correo")
             }
 
             Spacer(Modifier.height(30.dp))
@@ -259,6 +236,15 @@ fun SeguridadScreen(
                 esContrasena = true
             )
 
+            errorConfirmacion(nuevaContrasena, confirmarContrasena)?.let { aviso ->
+                Text(
+                    aviso,
+                    color = RojoSeguridad,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(top = 6.dp)
+                )
+            }
+
             if (errorContrasena.isNotEmpty()) {
                 Text(
                     errorContrasena,
@@ -272,28 +258,44 @@ fun SeguridadScreen(
 
             Button(
                 onClick = {
+                    val coinciden = confirmarContrasena.isNotBlank() &&
+                            confirmarContrasena == nuevaContrasena
                     errorContrasena = when {
                         contrasenaActual.isBlank() ||
                                 nuevaContrasena.isBlank() ||
                                 confirmarContrasena.isBlank() ->
                             "Completa todos los campos."
 
-                        nuevaContrasena.length < 8 ->
-                            "La nueva contraseña debe tener al menos 8 caracteres."
-
-                        nuevaContrasena != confirmarContrasena ->
-                            "Las contraseñas nuevas no coinciden."
-
                         contrasenaActual == nuevaContrasena ->
                             "La nueva contraseña debe ser diferente."
 
-                        else -> ""
+                        else -> errorPassword(nuevaContrasena) ?: ""
                     }
 
-                    if (errorContrasena.isEmpty()) {
-                        mostrarConfirmacionContrasena = true
+                    if (errorContrasena.isEmpty() && coinciden) {
+                        guardandoContrasena = true
+                        scope.launch {
+                            try {
+                                authRepository.cambiarContrasena(
+                                    actual = contrasenaActual,
+                                    nueva = nuevaContrasena
+                                )
+                                contrasenaActual = ""
+                                nuevaContrasena = ""
+                                confirmarContrasena = ""
+                                mostrarConfirmacionContrasena = true
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                errorContrasena =
+                                    "No se pudo actualizar. Verifica tu contraseña actual."
+                            } finally {
+                                guardandoContrasena = false
+                            }
+                        }
                     }
                 },
+                enabled = !guardandoContrasena,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp),
@@ -302,7 +304,7 @@ fun SeguridadScreen(
                     containerColor = AzulSeguridad
                 )
             ) {
-                Text("Actualizar contraseña")
+                Text(if (guardandoContrasena) "Guardando..." else "Actualizar contraseña")
             }
 
             Spacer(Modifier.height(20.dp))
@@ -311,39 +313,6 @@ fun SeguridadScreen(
         NavegacionInferior(
             seccionSeleccionada = "Perfil",
             alCambiarSeccion = alCambiarSeccion
-        )
-    }
-
-    if (mostrarConfirmacionCorreo) {
-        AlertDialog(
-            onDismissRequest = {
-                mostrarConfirmacionCorreo = false
-            },
-            containerColor = FondoSeguridad,
-            title = {
-                Text(
-                    "¡Correo actualizado!",
-                    color = TextoSeguridad,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    "La información se actualizó en esta vista de prueba. No se modificó el correo de tu cuenta.",
-                    color = GrisSeguridad
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        mostrarConfirmacionCorreo = false
-                        nuevoCorreo = ""
-                        confirmarCorreo = ""
-                    }
-                ) {
-                    Text("Aceptar", color = AzulSeguridad)
-                }
-            }
         )
     }
 
@@ -362,7 +331,7 @@ fun SeguridadScreen(
             },
             text = {
                 Text(
-                    "La información se validó en esta vista de prueba. No se modificó la contraseña de tu cuenta.",
+                    "Tu contraseña se actualizó correctamente.",
                     color = GrisSeguridad
                 )
             },

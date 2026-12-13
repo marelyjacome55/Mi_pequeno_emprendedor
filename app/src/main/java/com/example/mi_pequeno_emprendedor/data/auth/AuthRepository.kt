@@ -21,6 +21,11 @@ class CorreoNoConfirmadoException(val correo: String) : Exception("Correo no con
 
 enum class ModoVerificacion { REGISTRO, LOGIN }
 
+sealed interface ResultadoInicioSesion {
+    data object SesionIniciada : ResultadoInicioSesion
+    data class CodigoEnviado(val correo: String) : ResultadoInicioSesion
+}
+
 class AuthRepository(
     private val cliente: SupabaseClient = SupabaseConfig.client
 ) {
@@ -70,8 +75,11 @@ class AuthRepository(
         }
     }
 
-    /** Valida nickname/contraseña, envía el OTP de inicio de sesión y cierra la sesión local. */
-    suspend fun iniciarSesionConCodigo(nickname: String, contrasena: String): String {
+    /** Valida nickname/contraseña y, según la preferencia 2FA, envía el código o inicia sesión. */
+    suspend fun iniciarSesionConCodigo(
+        nickname: String,
+        contrasena: String
+    ): ResultadoInicioSesion {
         val correo = emailPorNickname(nickname)
             ?: throw IllegalArgumentException("Nickname o contraseña incorrectos")
 
@@ -87,6 +95,16 @@ class AuthRepository(
             throw e
         }
 
+        val dobleFactor = runCatching {
+            cliente.postgrest.rpc("mi_2fa_activado")
+                .decodeAsOrNull<Boolean>()
+                ?: true
+        }.getOrDefault(true)
+
+        if (!dobleFactor) {
+            return ResultadoInicioSesion.SesionIniciada
+        }
+
         try {
             cliente.auth.signInWith(OTP) {
                 email = correo
@@ -98,7 +116,21 @@ class AuthRepository(
         }
 
         runCatching { cliente.auth.clearSession() }
-        return correo
+        return ResultadoInicioSesion.CodigoEnviado(correo)
+    }
+
+    suspend fun cambiarContrasena(actual: String, nueva: String) {
+        val correo = cliente.auth.currentUserOrNull()?.email
+            ?: throw IllegalStateException("No hay una sesión activa")
+
+        cliente.auth.signInWith(Email) {
+            email = correo
+            password = actual
+        }
+
+        cliente.auth.updateUser {
+            password = nueva
+        }
     }
 
     suspend fun verificarCorreo(

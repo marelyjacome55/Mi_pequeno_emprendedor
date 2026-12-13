@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mi_pequeno_emprendedor.data.auth.AuthRepository
 import com.example.mi_pequeno_emprendedor.data.auth.CorreoNoConfirmadoException
+import com.example.mi_pequeno_emprendedor.data.auth.ResultadoInicioSesion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -20,7 +21,8 @@ data class LoginUiState(
     val errorPassword: String? = null,
     val error: String? = null,
     val correoNoConfirmado: String? = null,
-    val correoParaVerificar: String? = null
+    val correoParaVerificar: String? = null,
+    val exito: Boolean = false
 )
 
 class LoginViewModel(
@@ -63,12 +65,22 @@ class LoginViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null) }
             try {
-                val correo = repositorio.iniciarSesionConCodigo(
-                    estado.nickname.trim(),
-                    estado.password
-                )
-                _uiState.update {
-                    it.copy(cargando = false, correoParaVerificar = correo)
+                when (
+                    val resultado = repositorio.iniciarSesionConCodigo(
+                        estado.nickname.trim(),
+                        estado.password
+                    )
+                ) {
+                    is ResultadoInicioSesion.SesionIniciada ->
+                        _uiState.update { it.copy(cargando = false, exito = true) }
+
+                    is ResultadoInicioSesion.CodigoEnviado ->
+                        _uiState.update {
+                            it.copy(
+                                cargando = false,
+                                correoParaVerificar = resultado.correo
+                            )
+                        }
                 }
             } catch (e: CancellationException) {
                 throw e

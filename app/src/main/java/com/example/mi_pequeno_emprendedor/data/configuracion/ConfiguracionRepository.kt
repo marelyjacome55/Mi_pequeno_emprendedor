@@ -20,4 +20,16 @@ class ConfiguracionRepository(
             buildJsonObject { put("p_activa", activa) }
         )
     }
+
+    suspend fun obtener2faActivado(): Boolean =
+        cliente.postgrest.rpc("mi_2fa_activado")
+            .decodeAsOrNull<Boolean>()
+            ?: true
+
+    suspend fun actualizar2fa(activa: Boolean) {
+        cliente.postgrest.rpc(
+            "actualizar_2fa",
+            buildJsonObject { put("p_activa", activa) }
+        )
+    }
 }
