@@ -385,6 +385,7 @@ class MainActivity : ComponentActivity() {
                                                     alCambiarSeccion = { seccion ->
                                                         seccionActual = seccion
                                                     },
+                                                    alAbrirNotificaciones = { opcionConfiguracion = "Notificaciones" },
                                                     alAbrirOpcion = { opcion ->
                                                         if (opcion == "Cerrar sesión confirmada") {
                                                             scope.launch {

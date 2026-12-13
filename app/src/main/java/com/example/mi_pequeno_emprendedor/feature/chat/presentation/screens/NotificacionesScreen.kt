@@ -1,29 +1,50 @@
-
 package com.example.mi_pequeno_emprendedor.feature.configuracion.presentation.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.mi_pequeno_emprendedor.data.notificaciones.Notificacion
+import com.example.mi_pequeno_emprendedor.feature.notificaciones.presentation.viewmodel.NotificacionesViewModel
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
 
 private val AzulNotificaciones = Color(0xFF0057CE)
 private val TextoNotificaciones = Color(0xFF0808AE)
 private val GrisNotificaciones = Color(0xFF667092)
-private val FondoNotificaciones = Color.White
 private val FondoAzulNotificaciones = Color(0xFFE5F0FF)
 
 @Composable
@@ -31,117 +52,70 @@ fun NotificacionesScreen(
     modifier: Modifier = Modifier,
     alVolver: () -> Unit = {},
     alCambiarSeccion: (String) -> Unit = {},
-    alAbrirNotificaciones: () -> Unit = {}
+    viewModel: NotificacionesViewModel = viewModel()
 ) {
-    // Preferencias temporales de notificaciones.
-    var mensajes by rememberSaveable { mutableStateOf(true) }
-    var actividadNegocio by rememberSaveable { mutableStateOf(true) }
-    var recordatorios by rememberSaveable { mutableStateOf(true) }
-    var novedades by rememberSaveable { mutableStateOf(false) }
-    var seguridad by rememberSaveable { mutableStateOf(true) }
-
-    var mostrarConfirmacion by remember { mutableStateOf(false) }
+    val estado by viewModel.uiState.collectAsState()
 
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(FondoNotificaciones)
+            .background(Color.White)
     ) {
-        EncabezadoNotificaciones(
-            alVolver = alVolver,
-            alAbrirNotificaciones = alAbrirNotificaciones
-        )
+        EncabezadoNotificaciones(alVolver)
 
-        Column(
+        Box(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 20.dp)
         ) {
-            Text(
-                text = "Notificaciones",
-                color = TextoNotificaciones,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold
-            )
+            when {
+                estado.cargando -> {
+                    CircularProgressIndicator(
+                        color = AzulNotificaciones,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
 
-            Spacer(Modifier.height(6.dp))
+                estado.error != null -> {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            estado.error!!,
+                            color = GrisNotificaciones
+                        )
+                        TextButton(onClick = viewModel::cargar) {
+                            Text("Reintentar", color = AzulNotificaciones)
+                        }
+                    }
+                }
 
-            Text(
-                text = "Personaliza los avisos que deseas recibir de la aplicación.",
-                color = GrisNotificaciones,
-                fontSize = 14.sp
-            )
+                estado.notificaciones.isEmpty() -> {
+                    Text(
+                        "No tienes notificaciones.",
+                        color = GrisNotificaciones,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                }
 
-            Spacer(Modifier.height(25.dp))
-
-            Text(
-                text = "Administrar notificaciones",
-                color = TextoNotificaciones,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Spacer(Modifier.height(15.dp))
-
-            OpcionNotificacion(
-                titulo = "Mensajes y colaboraciones",
-                descripcion = "Recibe avisos cuando tengas mensajes o actividad en tus colaboraciones.",
-                activada = mensajes,
-                alCambiar = { mensajes = it }
-            )
-
-            OpcionNotificacion(
-                titulo = "Actividad del negocio",
-                descripcion = "Recibe notificaciones relacionadas con los movimientos y novedades de tu negocio.",
-                activada = actividadNegocio,
-                alCambiar = { actividadNegocio = it }
-            )
-
-            OpcionNotificacion(
-                titulo = "Recordatorios",
-                descripcion = "Recibe avisos para recordar actividades importantes.",
-                activada = recordatorios,
-                alCambiar = { recordatorios = it }
-            )
-
-            OpcionNotificacion(
-                titulo = "Novedades y actualizaciones",
-                descripcion = "Entérate de nuevas funciones y mejoras de la aplicación.",
-                activada = novedades,
-                alCambiar = { novedades = it }
-            )
-
-            OpcionNotificacion(
-                titulo = "Avisos de seguridad",
-                descripcion = "Recibe avisos importantes relacionados con la seguridad de tu cuenta.",
-                activada = seguridad,
-                alCambiar = { seguridad = it }
-            )
-
-            Spacer(Modifier.height(20.dp))
-
-            Button(
-                onClick = {
-                    mostrarConfirmacion = true
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                shape = RoundedCornerShape(13.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AzulNotificaciones
-                )
-            ) {
-                Text(
-                    "Guardar preferencias",
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
+                else -> {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        items(
+                            estado.notificaciones,
+                            key = { it.notificacion_id }
+                        ) { notificacion ->
+                            TarjetaNotificacion(notificacion)
+                        }
+                    }
+                }
             }
-
-            Spacer(Modifier.height(16.dp))
         }
 
         NavegacionInferior(
@@ -149,44 +123,10 @@ fun NotificacionesScreen(
             alCambiarSeccion = alCambiarSeccion
         )
     }
-
-    if (mostrarConfirmacion) {
-        AlertDialog(
-            onDismissRequest = {
-                mostrarConfirmacion = false
-            },
-            containerColor = FondoNotificaciones,
-            title = {
-                Text(
-                    "¡Preferencias guardadas!",
-                    color = TextoNotificaciones,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    "Tus preferencias se actualizaron en esta vista de prueba. Todavía no se han guardado permanentemente.",
-                    color = GrisNotificaciones
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        mostrarConfirmacion = false
-                    }
-                ) {
-                    Text("Aceptar", color = AzulNotificaciones)
-                }
-            }
-        )
-    }
 }
 
 @Composable
-private fun EncabezadoNotificaciones(
-    alVolver: () -> Unit,
-    alAbrirNotificaciones: () -> Unit
-) {
+private fun EncabezadoNotificaciones(alVolver: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -201,7 +141,7 @@ private fun EncabezadoNotificaciones(
         ) {
             IconButton(onClick = alVolver) {
                 Icon(
-                    Icons.Default.ArrowBack,
+                    Icons.AutoMirrored.Filled.ArrowBack,
                     contentDescription = "Regresar",
                     tint = Color.White
                 )
@@ -214,70 +154,66 @@ private fun EncabezadoNotificaciones(
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
-
-            /*IconButton(onClick = alAbrirNotificaciones) {
-                Icon(
-                    Icons.Default.Notifications,
-                    contentDescription = "Notificaciones",
-                    tint = Color.White
-                )
-            }*/
         }
     }
 }
 
 @Composable
-private fun OpcionNotificacion(
-    titulo: String,
-    descripcion: String,
-    activada: Boolean,
-    alCambiar: (Boolean) -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 13.dp)
-            .background(
-                FondoAzulNotificaciones,
-                RoundedCornerShape(15.dp)
-            )
-            .padding(15.dp)
+private fun TarjetaNotificacion(notificacion: Notificacion) {
+    val noLeida = !notificacion.leida
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = if (noLeida) FondoAzulNotificaciones else Color.White,
+        border = BorderStroke(
+            1.dp,
+            if (noLeida) Color(0xFFBFD7FF) else Color(0xFFE7EAF1)
+        ),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
-            verticalAlignment = Alignment.CenterVertically
+            modifier = Modifier.padding(14.dp),
+            verticalAlignment = Alignment.Top
         ) {
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
+            Icon(
+                imageVector = Icons.Default.Notifications,
+                contentDescription = null,
+                tint = AzulNotificaciones,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        notificacion.titulo,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextoNotificaciones,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (noLeida) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .background(AzulNotificaciones, CircleShape)
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    titulo,
-                    color = TextoNotificaciones,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
+                    notificacion.contenido,
+                    fontSize = 13.sp,
+                    color = GrisNotificaciones
                 )
-
-                Spacer(Modifier.height(5.dp))
-
+                Spacer(Modifier.height(6.dp))
+                val fecha = notificacion.fecha.replace("T", " ").take(16)
+                val origen = notificacion.origen_nombre?.takeIf { it.isNotBlank() }
                 Text(
-                    descripcion,
-                    color = GrisNotificaciones,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp
+                    if (origen != null) "$fecha · $origen" else fecha,
+                    fontSize = 11.sp,
+                    color = GrisNotificaciones
                 )
             }
-
-            Spacer(Modifier.width(8.dp))
-
-            Switch(
-                checked = activada,
-                onCheckedChange = alCambiar,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = Color.White,
-                    checkedTrackColor = AzulNotificaciones,
-                    uncheckedThumbColor = Color.White,
-                    uncheckedTrackColor = GrisNotificaciones
-                )
-            )
         }
     }
 }
