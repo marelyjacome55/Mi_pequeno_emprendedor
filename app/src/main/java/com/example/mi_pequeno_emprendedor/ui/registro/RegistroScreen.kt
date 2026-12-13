@@ -204,8 +204,9 @@ private fun Cabecera() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(AzulHeader, AzulBotones)))
+            .background(Color(0xFF0057CE))
             .statusBarsPadding()
+            .height(84.dp)
             .padding(start = 22.dp, end = 22.dp, top = 14.dp, bottom = 15.dp)
     ) {
         Text(

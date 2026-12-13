@@ -882,64 +882,15 @@ private fun EncabezadoDetalle(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(190.dp)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        AzulDetalle,
-                        AzulOscuroDetalle
-                    )
-                )
-            )
+            .background(Color(0xFF0057CE))
+            .statusBarsPadding()
+            .height(84.dp)
     ) {
-
-        Canvas(
-            modifier = Modifier.fillMaxSize()
-        ) {
-
-            val ancho = size.width
-            val alto = size.height
-
-            val onda = Path().apply {
-
-                moveTo(0f, alto * 0.8f)
-
-                cubicTo(
-                    ancho * 0.3f,
-                    alto * 0.6f,
-                    ancho * 0.45f,
-                    alto * 1.05f,
-                    ancho * 0.68f,
-                    alto * 0.8f
-                )
-
-                cubicTo(
-                    ancho * 0.84f,
-                    alto * 0.68f,
-                    ancho * 0.9f,
-                    alto * 0.8f,
-                    ancho,
-                    alto * 0.68f
-                )
-
-                lineTo(ancho, alto)
-                lineTo(0f, alto)
-                close()
-            }
-
-            drawPath(
-                path = onda,
-                color = Color(0xFF49A2FF).copy(
-                    alpha = 0.45f
-                )
-            )
-        }
 
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .padding(18.dp),
+                .padding(8.dp),
             verticalArrangement = Arrangement.Bottom
         ) {
 

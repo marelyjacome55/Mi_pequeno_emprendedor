@@ -184,30 +184,33 @@ private fun EncabezadoConfiguracion(
             .fillMaxWidth()
             .background(AzulPrincipal)
             .statusBarsPadding()
-            .height(112.dp)
+            .height(84.dp)
             .padding(horizontal = 20.dp)
     ) {
         // Título y notificaciones
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp),
+                .height(36.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = "Configuración",
                 color = Color.White,
-                fontSize = 21.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
 
-            IconButton(onClick = alAbrirNotificaciones) {
+            IconButton(
+                onClick = alAbrirNotificaciones,
+                modifier = Modifier.size(36.dp)
+            ) {
                 Icon(
                     imageVector = Icons.Default.Notifications,
                     contentDescription = "Notificaciones",
                     tint = Color.White,
-                    modifier = Modifier.size(26.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }
@@ -217,12 +220,12 @@ private fun EncabezadoConfiguracion(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(bottom = 8.dp),
+                .padding(bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(
                 modifier = Modifier
-                    .size(46.dp)
+                    .size(34.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF3989EC)),
                 contentAlignment = Alignment.Center
@@ -230,18 +233,18 @@ private fun EncabezadoConfiguracion(
                 Text(
                     text = "M",
                     color = Color.White,
-                    fontSize = 23.sp,
+                    fontSize = 17.sp,
                     fontWeight = FontWeight.Medium
                 )
             }
 
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(8.dp))
 
             Column {
                 Text(
                     text = "Hola, Marely",
                     color = Color.White,
-                    fontSize = 19.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
                 )
             }

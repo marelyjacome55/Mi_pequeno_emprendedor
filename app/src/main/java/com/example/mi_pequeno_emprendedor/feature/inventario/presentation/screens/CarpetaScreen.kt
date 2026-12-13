@@ -93,46 +93,14 @@ fun CarpetaScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(190.dp)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF0878FF),
-                                AzulOscuroCarpeta
-                            )
-                        )
-                    )
+                    .background(Color(0xFF0057CE))
+                    .statusBarsPadding()
+                    .height(84.dp)
             ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
-                    val onda = Path().apply {
-                        moveTo(0f, h * 0.8f)
-                        cubicTo(
-                            w * 0.3f, h * 0.6f,
-                            w * 0.45f, h * 1.05f,
-                            w * 0.68f, h * 0.8f
-                        )
-                        cubicTo(
-                            w * 0.84f, h * 0.68f,
-                            w * 0.9f, h * 0.8f,
-                            w, h * 0.68f
-                        )
-                        lineTo(w, h)
-                        lineTo(0f, h)
-                        close()
-                    }
-                    drawPath(
-                        onda,
-                        Color(0xFF49A2FF).copy(alpha = 0.45f)
-                    )
-                }
-
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .statusBarsPadding()
-                        .padding(18.dp),
+                        .padding(8.dp),
                     verticalArrangement = Arrangement.Bottom
                 ) {
                     Text(

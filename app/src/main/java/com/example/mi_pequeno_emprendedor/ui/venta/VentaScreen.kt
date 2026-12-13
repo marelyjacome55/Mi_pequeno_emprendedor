@@ -526,8 +526,9 @@ private fun CabeceraVenta(onCerrar: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(Brush.verticalGradient(listOf(AzulHeader, AzulBotones)))
+            .background(Color(0xFF0057CE))
             .statusBarsPadding()
+            .height(84.dp)
             .padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

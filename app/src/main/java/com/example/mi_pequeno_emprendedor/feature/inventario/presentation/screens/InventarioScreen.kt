@@ -120,53 +120,16 @@ fun InventarioScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(190.dp)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                AzulInv,
-                                AzulOscuroInv
-                            )
-                        )
-                    )
+                    .background(Color(0xFF0057CE))
+                    .statusBarsPadding()
+                    .height(84.dp)
             ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val h = size.height
-
-                    val onda = Path().apply {
-                        moveTo(0f, h * 0.78f)
-
-                        cubicTo(
-                            w * 0.25f, h * 0.65f,
-                            w * 0.33f, h * 1.05f,
-                            w * 0.57f, h * 0.86f
-                        )
-
-                        cubicTo(
-                            w * 0.80f, h * 0.63f,
-                            w * 0.89f, h * 0.82f,
-                            w, h * 0.69f
-                        )
-
-                        lineTo(w, h)
-                        lineTo(0f, h)
-                        close()
-                    }
-
-                    drawPath(
-                        onda,
-                        Color(0xFF49A2FF).copy(alpha = 0.43f)
-                    )
-                }
-
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .statusBarsPadding()
                         .padding(
                             horizontal = 20.dp,
-                            vertical = 10.dp
+                            vertical = 2.dp
                         ),
                     verticalArrangement =
                         Arrangement.SpaceBetween
@@ -177,32 +140,34 @@ fun InventarioScreen(
                             Arrangement.End
                     ) {
                         IconButton(
-                            onClick = alAbrirNotificaciones
+                            onClick = alAbrirNotificaciones,
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
                                 Icons.Default.NotificationsNone,
                                 contentDescription =
                                     "Notificaciones",
-                                tint = Color.White
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
                             )
                         }
                     }
 
                     Column(
                         modifier =
-                            Modifier.padding(bottom = 15.dp)
+                            Modifier.padding(bottom = 2.dp)
                     ) {
                         Text(
                             "Inventario",
                             color = Color.White,
-                            fontSize = 28.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold
                         )
 
                         Text(
                             "Mi Pequeño Emprendedor",
                             color = Color(0xFFE0EDFF),
-                            fontSize = 16.sp
+                            fontSize = 12.sp
                         )
                     }
                 }

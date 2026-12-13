@@ -180,9 +180,9 @@ private fun EncabezadoTerminos(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AzulTerminos)
+            .background(Color(0xFF0057CE))
             .statusBarsPadding()
-            .height(58.dp)
+            .height(84.dp)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

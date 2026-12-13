@@ -498,6 +498,7 @@ private fun PantallaOpcionConfiguracion(
                 .fillMaxWidth()
                 .background(Color(0xFF0057CE))
                 .statusBarsPadding()
+                .height(84.dp)
                 .padding(horizontal = 12.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

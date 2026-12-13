@@ -1401,6 +1401,7 @@ private fun EncabezadoColaboraciones(
             .fillMaxWidth()
             .background(AzulPrincipal)
             .statusBarsPadding()
+            .height(84.dp)
     ) {
 
         Row(

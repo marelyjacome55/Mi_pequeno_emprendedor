@@ -390,9 +390,9 @@ private fun EncabezadoSeguridad(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(AzulSeguridad)
+            .background(Color(0xFF0057CE))
             .statusBarsPadding()
-            .height(64.dp)
+            .height(84.dp)
             .padding(horizontal = 12.dp)
     ) {
         Row(

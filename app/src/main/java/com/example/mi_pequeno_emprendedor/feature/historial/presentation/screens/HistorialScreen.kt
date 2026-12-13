@@ -467,57 +467,16 @@ private fun EncabezadoHistorial() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(190.dp)
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        AzulHistorial,
-                        AzulOscuroHistorial
-                    )
-                )
-            )
+            .background(Color(0xFF0057CE))
+            .statusBarsPadding()
+            .height(84.dp)
     ) {
-        Canvas(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            val ancho = size.width
-            val alto = size.height
-
-            val onda = Path().apply {
-                moveTo(0f, alto * 0.78f)
-
-                cubicTo(
-                    ancho * 0.25f, alto * 0.65f,
-                    ancho * 0.33f, alto * 1.05f,
-                    ancho * 0.57f, alto * 0.86f
-                )
-
-                cubicTo(
-                    ancho * 0.80f, alto * 0.63f,
-                    ancho * 0.89f, alto * 0.82f,
-                    ancho, alto * 0.69f
-                )
-
-                lineTo(ancho, alto)
-                lineTo(0f, alto)
-                close()
-            }
-
-            drawPath(
-                path = onda,
-                color = Color(0xFF49A2FF).copy(
-                    alpha = 0.43f
-                )
-            )
-        }
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
                 .padding(
                     horizontal = 20.dp,
-                    vertical = 18.dp
+                    vertical = 8.dp
                 ),
             verticalArrangement = Arrangement.Bottom
         ) {

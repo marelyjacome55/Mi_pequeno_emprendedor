@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-import com.example.mi_pequeno_emprendedor.core.supabase.SupabaseConfig
 import com.example.mi_pequeno_emprendedor.data.inicio.ResumenInicioRepository
 import com.example.mi_pequeno_emprendedor.data.inicio.ResumenVentasHoy
 import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.HistorialRepository
@@ -63,27 +62,6 @@ fun InicioScreen(
     alAbrirInventario: () -> Unit = {},
     alAbrirHistorial: () -> Unit = {}
 ) {
-
-    // =====================================
-    // USUARIO AUTENTICADO
-    // =====================================
-
-    val nombreUsuario = remember {
-        SupabaseConfig.client.auth.currentUserOrNull()
-            ?.userMetadata
-            ?.get("nombre")
-            ?.jsonPrimitive
-            ?.contentOrNull
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?: "Emprendedor"
-    }
-
-    val inicial = nombreUsuario
-        .firstOrNull()
-        ?.uppercaseChar()
-        ?.toString()
-        ?: "E"
 
     // =====================================
     // ACTIVIDADES RECIENTES
@@ -231,193 +209,30 @@ fun InicioScreen(
             // ENCABEZADO AZUL
             // =====================================
 
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(300.dp)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(
-                                Color(0xFF3479E5),
-                                AzulPrincipal,
-                                AzulOscuro
-                            )
-                        )
-                    )
+                    .background(Color(0xFF0057CE))
+                    .statusBarsPadding()
+                    .height(84.dp)
+                    .padding(horizontal = 20.dp)
             ) {
-
-                Canvas(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(115.dp)
-                        .align(Alignment.BottomCenter)
+                Row(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-
-                    val onda1 = Path().apply {
-                        moveTo(
-                            0f,
-                            size.height * 0.46f
-                        )
-
-                        quadraticBezierTo(
-                            size.width * 0.18f,
-                            size.height * 0.05f,
-                            size.width * 0.38f,
-                            size.height * 0.62f
-                        )
-
-                        quadraticBezierTo(
-                            size.width * 0.57f,
-                            size.height * 0.97f,
-                            size.width * 0.75f,
-                            size.height * 0.18f
-                        )
-
-                        quadraticBezierTo(
-                            size.width * 0.88f,
-                            -size.height * 0.05f,
-                            size.width,
-                            size.height * 0.28f
-                        )
-
-                        lineTo(
-                            size.width,
-                            size.height
-                        )
-
-                        lineTo(
-                            0f,
-                            size.height
-                        )
-
-                        close()
-                    }
-
-                    drawPath(
-                        path = onda1,
-                        color = Color(0xFF3F81E5)
-                            .copy(alpha = 0.55f)
-                    )
-
-                    val onda2 = Path().apply {
-                        moveTo(
-                            0f,
-                            size.height * 0.75f
-                        )
-
-                        quadraticBezierTo(
-                            size.width * 0.15f,
-                            size.height * 0.33f,
-                            size.width * 0.34f,
-                            size.height * 0.77f
-                        )
-
-                        quadraticBezierTo(
-                            size.width * 0.51f,
-                            size.height * 1.12f,
-                            size.width * 0.65f,
-                            size.height * 0.72f
-                        )
-
-                        quadraticBezierTo(
-                            size.width * 0.8f,
-                            size.height * 0.45f,
-                            size.width,
-                            size.height * 0.78f
-                        )
-
-                        lineTo(
-                            size.width,
-                            size.height
-                        )
-
-                        lineTo(
-                            0f,
-                            size.height
-                        )
-
-                        close()
-                    }
-
-                    drawPath(
-                        path = onda2,
-                        color = Color(0xFF5B9AF0)
-                            .copy(alpha = 0.45f)
-                    )
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .statusBarsPadding()
-                        .padding(horizontal = 22.dp)
-                ) {
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 18.dp),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-
-                        Icon(
-                            imageVector =
-                                Icons.Default.NotificationsNone,
-                            contentDescription = "Notificaciones",
-                            tint = Color.White,
-                            modifier = Modifier.size(29.dp)
-                        )
-
-                        Spacer(
-                            Modifier.width(20.dp)
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .size(54.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    Color(0xFF6198F0)
-                                )
-                                .clickable {
-                                    alCambiarSeccion("Perfil")
-                                },
-                            contentAlignment = Alignment.Center
-                        ) {
-
-                            Text(
-                                text = inicial,
-                                color = Color.White,
-                                fontSize = 26.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-
-                    Spacer(
-                        Modifier.height(24.dp)
-                    )
-
                     Text(
-                        text = "Hola, $nombreUsuario",
+                        "Inicio",
                         color = Color.White,
-                        fontSize = 29.sp,
+                        fontSize = 21.sp,
                         fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        modifier = Modifier.weight(1f)
                     )
-
-                    Spacer(
-                        Modifier.height(5.dp)
-                    )
-
-                    Text(
-                        text = "ID: —",
-                        color = Color.White.copy(
-                            alpha = 0.82f
-                        ),
-                        fontSize = 18.sp
+                    Icon(
+                        imageVector = Icons.Default.NotificationsNone,
+                        contentDescription = "Notificaciones",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
                     )
                 }
             }

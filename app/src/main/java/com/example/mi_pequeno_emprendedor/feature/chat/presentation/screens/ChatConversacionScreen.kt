@@ -449,6 +449,7 @@ suspend fun modificarExistenciasCompartidas(
                 .fillMaxWidth()
                 .background(ChatAzul)
                 .windowInsetsPadding(WindowInsets.statusBars)
+                .height(84.dp)
                 .padding(horizontal = 8.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {

@@ -47,11 +47,10 @@ fun EstadisticasHeader() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                color = AzulCabecera,
-                shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
-            )
-            .padding(horizontal = 20.dp, vertical = 24.dp)
+            .background(Color(0xFF0057CE))
+            .statusBarsPadding()
+            .height(84.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),

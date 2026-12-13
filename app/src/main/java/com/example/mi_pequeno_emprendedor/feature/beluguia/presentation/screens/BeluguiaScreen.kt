@@ -81,10 +81,9 @@ fun BeluguiaHeader(onBackClick: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                color = BlueHeaderColor,
-                shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
-            )
+            .background(Color(0xFF0057CE))
+            .statusBarsPadding()
+            .height(84.dp)
             .padding(16.dp)
     ) {
         Row(
