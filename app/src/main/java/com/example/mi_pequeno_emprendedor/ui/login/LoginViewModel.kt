@@ -3,6 +3,7 @@ package com.example.mi_pequeno_emprendedor.ui.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.mi_pequeno_emprendedor.data.auth.AuthRepository
+import com.example.mi_pequeno_emprendedor.data.auth.CorreoNoConfirmadoException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,7 +19,8 @@ data class LoginUiState(
     val errorNickname: String? = null,
     val errorPassword: String? = null,
     val error: String? = null,
-    val exito: Boolean = false
+    val correoNoConfirmado: String? = null,
+    val correoParaVerificar: String? = null
 )
 
 class LoginViewModel(
@@ -61,18 +63,33 @@ class LoginViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null) }
             try {
-                repositorio.iniciarSesion(estado.nickname.trim(), estado.password)
-                _uiState.update { it.copy(cargando = false, exito = true) }
+                val correo = repositorio.iniciarSesionConCodigo(
+                    estado.nickname.trim(),
+                    estado.password
+                )
+                _uiState.update {
+                    it.copy(cargando = false, correoParaVerificar = correo)
+                }
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: CorreoNoConfirmadoException) {
+                _uiState.update {
+                    it.copy(
+                        cargando = false,
+                        error = null,
+                        correoNoConfirmado = e.correo
+                    )
+                }
             } catch (e: Exception) {
                 _uiState.update {
                     it.copy(
                         cargando = false,
-                        error = if (e is IllegalArgumentException) {
-                            e.message ?: "Nickname o contraseña incorrectos"
-                        } else {
-                            "Nickname o contraseña incorrectos"
+                        error = when (e) {
+                            is IllegalArgumentException -> e.message
+                                ?: "Nickname o contraseña incorrectos"
+                            is IllegalStateException -> e.message
+                                ?: "No se pudo iniciar sesión"
+                            else -> "Nickname o contraseña incorrectos"
                         }
                     )
                 }

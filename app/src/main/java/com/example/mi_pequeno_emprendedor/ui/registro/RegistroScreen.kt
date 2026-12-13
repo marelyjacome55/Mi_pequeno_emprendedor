@@ -69,13 +69,17 @@ private val FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/uuuu")
 @Composable
 fun RegistroScreen(
     onRegistrado: () -> Unit,
+    onRequiereVerificacion: (String) -> Unit = {},
     viewModel: RegistroViewModel = viewModel()
 ) {
     val estado by viewModel.uiState.collectAsState()
     var mostrarCalendario by remember { mutableStateOf(false) }
 
-    LaunchedEffect(estado.exito) {
-        if (estado.exito) onRegistrado()
+    LaunchedEffect(estado.exito, estado.requiereConfirmacion) {
+        when {
+            estado.exito -> onRegistrado()
+            estado.requiereConfirmacion -> onRequiereVerificacion(estado.email.trim())
+        }
     }
 
     Column(
@@ -137,9 +141,6 @@ fun RegistroScreen(
                 teclado = KeyboardType.Password
             )
 
-            if (estado.requiereConfirmacion) {
-                Aviso("Cuenta creada. Revisa tu correo para confirmarla.", VerdeEtiqueta, VerdeTexto)
-            }
             estado.errorGeneral?.let { Aviso(it, RojoEtiqueta, RojoTexto) }
 
             Spacer(Modifier.height(2.dp))

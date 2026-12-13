@@ -3,8 +3,11 @@ package com.example.mi_pequeno_emprendedor.data.auth
 
 import com.example.mi_pequeno_emprendedor.core.supabase.SupabaseConfig
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.OtpType
+import io.github.jan.supabase.auth.OtpVerifyResult
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.providers.builtin.OTP
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -12,6 +15,11 @@ import kotlinx.serialization.json.put
 
 @Serializable
 private data class CorreoRow(val correo: String)
+
+/** La cuenta existe pero el correo aún no está confirmado. */
+class CorreoNoConfirmadoException(val correo: String) : Exception("Correo no confirmado")
+
+enum class ModoVerificacion { REGISTRO, LOGIN }
 
 class AuthRepository(
     private val cliente: SupabaseClient = SupabaseConfig.client
@@ -49,9 +57,79 @@ class AuthRepository(
                 "Nickname o contraseña incorrectos"
             )
 
-        cliente.auth.signInWith(Email) {
-            email = correo
-            password = contrasena
+        try {
+            cliente.auth.signInWith(Email) {
+                email = correo
+                password = contrasena
+            }
+        } catch (e: Exception) {
+            if (e.message?.contains("not confirmed", ignoreCase = true) == true) {
+                throw CorreoNoConfirmadoException(correo)
+            }
+            throw e
+        }
+    }
+
+    /** Valida nickname/contraseña, envía el OTP de inicio de sesión y cierra la sesión local. */
+    suspend fun iniciarSesionConCodigo(nickname: String, contrasena: String): String {
+        val correo = emailPorNickname(nickname)
+            ?: throw IllegalArgumentException("Nickname o contraseña incorrectos")
+
+        try {
+            cliente.auth.signInWith(Email) {
+                email = correo
+                password = contrasena
+            }
+        } catch (e: Exception) {
+            if (e.message?.contains("not confirmed", ignoreCase = true) == true) {
+                throw CorreoNoConfirmadoException(correo)
+            }
+            throw e
+        }
+
+        try {
+            cliente.auth.signInWith(OTP) {
+                email = correo
+                createUser = false
+            }
+        } catch (e: Exception) {
+            runCatching { cliente.auth.clearSession() }
+            throw IllegalStateException("No se pudo enviar el código de verificación")
+        }
+
+        runCatching { cliente.auth.clearSession() }
+        return correo
+    }
+
+    suspend fun verificarCorreo(
+        correo: String,
+        codigo: String,
+        modo: ModoVerificacion = ModoVerificacion.REGISTRO
+    ): Boolean {
+        val tipo = if (modo == ModoVerificacion.LOGIN) {
+            OtpType.Email.MAGIC_LINK
+        } else {
+            OtpType.Email.SIGNUP
+        }
+        return cliente.auth.verifyEmailOtp(
+            type = tipo,
+            email = correo,
+            token = codigo
+        ) is OtpVerifyResult.Authenticated
+    }
+
+    suspend fun reenviarCodigo(
+        correo: String,
+        modo: ModoVerificacion = ModoVerificacion.REGISTRO
+    ) {
+        if (modo == ModoVerificacion.LOGIN) {
+            // El endpoint de resend no admite "magiclink"; se pide un OTP nuevo.
+            cliente.auth.signInWith(OTP) {
+                email = correo
+                createUser = false
+            }
+        } else {
+            cliente.auth.resendEmail(OtpType.Email.SIGNUP, correo)
         }
     }
 

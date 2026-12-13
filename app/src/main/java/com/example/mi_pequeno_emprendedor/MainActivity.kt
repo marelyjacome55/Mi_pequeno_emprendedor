@@ -36,6 +36,7 @@ import com.example.mi_pequeno_emprendedor.ui.inicio.InicioScreen
 import com.example.mi_pequeno_emprendedor.ui.login.LoginScreen
 import com.example.mi_pequeno_emprendedor.ui.onboarding.OnboardingScreen
 import com.example.mi_pequeno_emprendedor.ui.registro.RegistroScreen
+import com.example.mi_pequeno_emprendedor.ui.verificacion.VerificacionScreen
 import com.example.mi_pequeno_emprendedor.ui.theme.Mi_pequeno_emprendedorTheme
 import com.example.mi_pequeno_emprendedor.ui.venta.VentaScreen
 
@@ -52,6 +53,8 @@ class MainActivity : ComponentActivity() {
             InventarioViewModel::class.java
         ]
 
+        val prefs = getSharedPreferences("mpe_prefs", android.content.Context.MODE_PRIVATE)
+
         setContent {
             Mi_pequeno_emprendedorTheme {
 
@@ -64,6 +67,8 @@ class MainActivity : ComponentActivity() {
                 // =====================================
                 var pantallaActual by remember { mutableStateOf("cargando") }
                 var cargandoSesion by remember { mutableStateOf(true) }
+                var correoVerificacion by remember { mutableStateOf<String?>(null) }
+                var esLoginVerificacion by remember { mutableStateOf(false) }
 
                 // =====================================
                 // ESTADOS DE LA APLICACIÓN
@@ -94,7 +99,17 @@ class MainActivity : ComponentActivity() {
                             }.getOrDefault(false)
                             if (necesita) "onboarding" else "app"
                         } else {
-                            "login"
+                            val pendiente = prefs.getString("correo_pendiente", null)
+                            if (pendiente != null) {
+                                correoVerificacion = pendiente
+                                esLoginVerificacion = prefs.getBoolean(
+                                    "verificacion_login",
+                                    false
+                                )
+                                "verificacion"
+                            } else {
+                                "login"
+                            }
                         }
                     } catch (e: Exception) {
                         "login"
@@ -152,7 +167,61 @@ class MainActivity : ComponentActivity() {
                         // =====================================
                         pantallaActual == "login" -> {
                             LoginScreen(
-                                onIniciado = {
+                                onRegistrarse = {
+                                    pantallaActual = "registro"
+                                },
+                                onRequiereVerificacion = { correo, esLogin ->
+                                    prefs.edit()
+                                        .putString("correo_pendiente", correo)
+                                        .putBoolean("verificacion_login", esLogin)
+                                        .apply()
+                                    correoVerificacion = correo
+                                    esLoginVerificacion = esLogin
+                                    pantallaActual = "verificacion"
+                                }
+                            )
+                        }
+
+                        // =====================================
+                        // REGISTRO
+                        // =====================================
+                        pantallaActual == "registro" -> {
+                            RegistroScreen(
+                                onRegistrado = {
+                                    prefs.edit().remove("correo_pendiente").apply()
+                                    correoVerificacion = null
+                                    pantallaActual = "onboarding"
+                                    seccionActual = "Inicio"
+                                    mostrandoVenta = false
+                                    pantallaInventario = null
+                                    mostrandoBeluguia = false
+                                },
+                                onRequiereVerificacion = { correo ->
+                                    prefs.edit()
+                                        .putString("correo_pendiente", correo)
+                                        .putBoolean("verificacion_login", false)
+                                        .apply()
+                                    correoVerificacion = correo
+                                    esLoginVerificacion = false
+                                    pantallaActual = "verificacion"
+                                }
+                            )
+                        }
+
+                        // =====================================
+                        // VERIFICACIÓN DE CORREO
+                        // =====================================
+                        pantallaActual == "verificacion" -> {
+
+                            VerificacionScreen(
+                                correo = correoVerificacion.orEmpty(),
+                                esLogin = esLoginVerificacion,
+                                onVerificado = {
+                                    prefs.edit()
+                                        .remove("correo_pendiente")
+                                        .remove("verificacion_login")
+                                        .apply()
+                                    correoVerificacion = null
                                     scope.launch {
                                         cargandoSesion = true
                                         val necesita = runCatching {
@@ -166,24 +235,6 @@ class MainActivity : ComponentActivity() {
                                         mostrandoBeluguia = false
                                         cargandoSesion = false
                                     }
-                                },
-                                onRegistrarse = {
-                                    pantallaActual = "registro"
-                                }
-                            )
-                        }
-
-                        // =====================================
-                        // REGISTRO
-                        // =====================================
-                        pantallaActual == "registro" -> {
-                            RegistroScreen(
-                                onRegistrado = {
-                                    pantallaActual = "onboarding"
-                                    seccionActual = "Inicio"
-                                    mostrandoVenta = false
-                                    pantallaInventario = null
-                                    mostrandoBeluguia = false
                                 }
                             )
                         }
@@ -393,6 +444,12 @@ class MainActivity : ComponentActivity() {
                                                                 } catch (_: Exception) {
                                                                     // La sesión local ya se limpia en el repositorio.
                                                                 } finally {
+                                                                    prefs.edit()
+                                                                        .remove("correo_pendiente")
+                                                                        .remove("verificacion_login")
+                                                                        .apply()
+                                                                    correoVerificacion = null
+                                                                    esLoginVerificacion = false
                                                                     chatSeleccionado = null
                                                                     opcionConfiguracion = null
                                                                     mostrandoVenta = false
