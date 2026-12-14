@@ -44,6 +44,18 @@ class LoginViewModel(
     }
     fun alternarPassword() = _uiState.update { it.copy(mostrarPassword = !it.mostrarPassword) }
 
+    fun consumirExito() = _uiState.update {
+        it.copy(exito = false, nickname = "", password = "", error = null)
+    }
+
+    fun consumirCorreoNoConfirmado() = _uiState.update {
+        it.copy(correoNoConfirmado = null)
+    }
+
+    fun consumirCorreoParaVerificar() = _uiState.update {
+        it.copy(correoParaVerificar = null)
+    }
+
     fun iniciarSesion() {
         val estado = _uiState.value
         val errorNickname = when {

@@ -71,7 +71,10 @@ fun OnboardingScreen(
     var mostrarCalendario by remember { mutableStateOf(false) }
 
     LaunchedEffect(estado.exito) {
-        if (estado.exito) onCompletado()
+        if (estado.exito) {
+            viewModel.consumirExito()
+            onCompletado()
+        }
     }
 
     val totalPreguntas = PREGUNTAS_ONBOARDING.size

@@ -58,17 +58,22 @@ fun LoginScreen(
     val estado by viewModel.uiState.collectAsState()
 
     LaunchedEffect(estado.exito) {
-        if (estado.exito) onIniciado()
+        if (estado.exito) {
+            viewModel.consumirExito()
+            onIniciado()
+        }
     }
 
     LaunchedEffect(estado.correoNoConfirmado) {
         estado.correoNoConfirmado?.let { correo ->
+            viewModel.consumirCorreoNoConfirmado()
             onRequiereVerificacion(correo, false)
         }
     }
 
     LaunchedEffect(estado.correoParaVerificar) {
         estado.correoParaVerificar?.let { correo ->
+            viewModel.consumirCorreoParaVerificar()
             onRequiereVerificacion(correo, true)
         }
     }

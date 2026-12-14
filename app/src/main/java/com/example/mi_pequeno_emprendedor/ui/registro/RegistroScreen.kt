@@ -77,8 +77,15 @@ fun RegistroScreen(
 
     LaunchedEffect(estado.exito, estado.requiereConfirmacion) {
         when {
-            estado.exito -> onRegistrado()
-            estado.requiereConfirmacion -> onRequiereVerificacion(estado.email.trim())
+            estado.exito -> {
+                viewModel.consumirExito()
+                onRegistrado()
+            }
+
+            estado.requiereConfirmacion -> {
+                viewModel.consumirExito()
+                onRequiereVerificacion(estado.email.trim())
+            }
         }
     }
 

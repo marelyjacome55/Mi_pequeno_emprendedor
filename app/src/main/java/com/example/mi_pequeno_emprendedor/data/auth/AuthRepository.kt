@@ -1,6 +1,7 @@
 
 package com.example.mi_pequeno_emprendedor.data.auth
 
+import com.example.mi_pequeno_emprendedor.BuildConfig
 import com.example.mi_pequeno_emprendedor.core.supabase.SupabaseConfig
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.OtpType
@@ -12,6 +13,10 @@ import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 
 @Serializable
 private data class CorreoRow(val correo: String)
@@ -176,6 +181,32 @@ class AuthRepository(
             cliente.auth.signOut()
         } finally {
             runCatching { cliente.auth.clearSession() }
+        }
+    }
+
+    /** Limpia la sesión del dispositivo sin esperar al servidor. */
+    suspend fun cerrarSesionLocal() {
+        cliente.auth.clearSession()
+    }
+
+    /** Token de acceso actual, para cerrar la sesión en el servidor en segundo plano. */
+    fun tokenActual(): String? = cliente.auth.currentSessionOrNull()?.accessToken
+
+    /** Revoca la sesión en Supabase sin bloquear la navegación. */
+    suspend fun cerrarSesionServidor(accessToken: String) {
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val conexion = URL(
+                    "${BuildConfig.SUPABASE_URL.trimEnd('/')}/auth/v1/logout?scope=local"
+                ).openConnection() as HttpURLConnection
+                conexion.requestMethod = "POST"
+                conexion.setRequestProperty("apikey", BuildConfig.SUPABASE_KEY)
+                conexion.setRequestProperty("Authorization", "Bearer $accessToken")
+                conexion.doOutput = true
+                conexion.outputStream.use { it.write("{}".toByteArray()) }
+                conexion.responseCode
+                conexion.disconnect()
+            }
         }
     }
 

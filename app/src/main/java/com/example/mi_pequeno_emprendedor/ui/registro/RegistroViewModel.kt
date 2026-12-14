@@ -32,6 +32,10 @@ class RegistroViewModel(
     private val _uiState = MutableStateFlow(RegistroUiState())
     val uiState: StateFlow<RegistroUiState> = _uiState.asStateFlow()
 
+    fun consumirExito() = _uiState.update {
+        it.copy(exito = false, requiereConfirmacion = false)
+    }
+
     fun onNombreChange(valor: String) = _uiState.update {
         it.copy(
             nombre = valor.filter { c -> c.isLetter() || c == ' ' },

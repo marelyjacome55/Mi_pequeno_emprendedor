@@ -36,6 +36,8 @@ class OnboardingViewModel(
     private val _uiState = MutableStateFlow(OnboardingUiState())
     val uiState: StateFlow<OnboardingUiState> = _uiState.asStateFlow()
 
+    fun consumirExito() = _uiState.update { it.copy(exito = false) }
+
     fun onNombreChange(valor: String) = _uiState.update {
         it.copy(nombre = valor, errorNombre = null)
     }

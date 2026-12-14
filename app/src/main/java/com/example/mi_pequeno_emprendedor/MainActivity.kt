@@ -460,24 +460,31 @@ class MainActivity : ComponentActivity() {
                                                     alAbrirOpcion = { opcion ->
                                                         if (opcion == "Cerrar sesión confirmada") {
                                                             scope.launch {
-                                                                try {
-                                                                    repositorioAuth.cerrarSesion()
-                                                                } catch (_: Exception) {
-                                                                    // La sesión local ya se limpia en el repositorio.
-                                                                } finally {
-                                                                    prefs.edit()
-                                                                        .remove("correo_pendiente")
-                                                                        .remove("verificacion_login")
-                                                                        .apply()
-                                                                    correoVerificacion = null
-                                                                    esLoginVerificacion = false
-                                                                    chatSeleccionado = null
-                                                                    opcionConfiguracion = null
-                                                                    mostrandoVenta = false
-                                                                    pantallaInventario = null
-                                                                    mostrandoBeluguia = false
-                                                                    seccionActual = "Inicio"
-                                                                    pantallaActual = "login"
+                                                                val tokenServidor =
+                                                                    repositorioAuth.tokenActual()
+                                                                runCatching {
+                                                                    repositorioAuth.cerrarSesionLocal()
+                                                                }
+                                                                prefs.edit()
+                                                                    .remove("correo_pendiente")
+                                                                    .remove("verificacion_login")
+                                                                    .apply()
+                                                                correoVerificacion = null
+                                                                esLoginVerificacion = false
+                                                                chatSeleccionado = null
+                                                                opcionConfiguracion = null
+                                                                mostrandoVenta = false
+                                                                pantallaInventario = null
+                                                                mostrandoBeluguia = false
+                                                                seccionActual = "Inicio"
+                                                                pantallaActual = "login"
+
+                                                                if (tokenServidor != null) {
+                                                                    scope.launch {
+                                                                        repositorioAuth.cerrarSesionServidor(
+                                                                            tokenServidor
+                                                                        )
+                                                                    }
                                                                 }
                                                             }
                                                         } else {
