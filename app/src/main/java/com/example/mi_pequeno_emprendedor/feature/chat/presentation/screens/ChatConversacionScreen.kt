@@ -955,6 +955,9 @@ suspend fun modificarExistenciasCompartidas(
                             if (precioVentaEntero == null || precioVentaEntero <= 0) {
                                 errorPropuestaCombo =
                                     "El precio debe ser un número entero mayor que cero."
+                            } else if (precioVentaEntero < valorReferenciaCombo) {
+                                errorPropuestaCombo =
+                                    "El precio no puede ser menor a la suma de los componentes (\$$valorReferenciaCombo)."
                             } else {
                                 scope.launch {
                                     creandoPropuestaCombo = true
