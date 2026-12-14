@@ -1,3 +1,4 @@
+
 package com.example.mi_pequeno_emprendedor.ui.login
 
 import androidx.compose.foundation.Canvas
@@ -90,24 +91,29 @@ fun LoginScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(48.dp))
+
         Image(
-            painter = painterResource(R.drawable.logo_ballena),
+            painter = painterResource(R.drawable.beluga_logo),
             contentDescription = "Mi pequeño emprendedor",
             modifier = Modifier.size(140.dp)
         )
+
         Spacer(Modifier.height(20.dp))
+
         Text(
             "Iniciar sesión",
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.Bold,
             color = AzulTexto
         )
+
         Text(
             "Bienvenido de nuevo",
             style = MaterialTheme.typography.bodyMedium,
             color = TextoSecundario,
             textAlign = TextAlign.Center
         )
+
         Spacer(Modifier.height(32.dp))
 
         Campo(
@@ -117,7 +123,9 @@ fun LoginScreen(
             onValorChange = viewModel::onNicknameChange,
             modifier = Modifier.fillMaxWidth()
         )
+
         Spacer(Modifier.height(12.dp))
+
         Campo(
             etiqueta = "Contraseña",
             valor = estado.password,
@@ -145,6 +153,7 @@ fun LoginScreen(
         }
 
         Spacer(Modifier.height(20.dp))
+
         Button(
             onClick = viewModel::iniciarSesion,
             enabled = !estado.cargando,
@@ -166,6 +175,7 @@ fun LoginScreen(
         }
 
         Spacer(Modifier.height(16.dp))
+
         TextButton(onClick = onRegistrarse) {
             Text(
                 "¿No tienes cuenta? Regístrate",
@@ -173,6 +183,7 @@ fun LoginScreen(
                 fontWeight = FontWeight.SemiBold
             )
         }
+
         Spacer(Modifier.height(24.dp))
     }
 }
@@ -182,12 +193,14 @@ private fun IconoOjo(visible: Boolean, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Canvas(modifier = Modifier.size(24.dp)) {
             val trazo = size.minDimension * 0.09f
+
             drawOval(
                 color = TextoSecundario,
                 topLeft = Offset(size.width * 0.06f, size.height * 0.28f),
                 size = Size(size.width * 0.88f, size.height * 0.44f),
                 style = Stroke(width = trazo)
             )
+
             if (visible) {
                 drawCircle(
                     color = TextoSecundario,
