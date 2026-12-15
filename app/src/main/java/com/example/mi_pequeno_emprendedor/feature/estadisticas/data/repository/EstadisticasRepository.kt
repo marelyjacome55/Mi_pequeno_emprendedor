@@ -57,7 +57,7 @@ class EstadisticasRepository(
      */
     suspend fun obtenerVentasSemanaYComparativa(negocioId: Long): List<VentaConDetalleDto> {
         val hoy = LocalDate.now()
-        val inicioSemana = hoy.minusDays(30)
+        val inicioSemana = hoy.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val ayer = hoy.minusDays(1)
         val fechaInicioConsulta = minOf(inicioSemana, ayer)
 
@@ -66,16 +66,7 @@ class EstadisticasRepository(
         return supabase.from("Venta")
             .select(
                 columns = Columns.raw(
-                    """
-                    "Venta_id",
-                    "Monto Total",
-                    "Fecha",
-                    "Metodo de pago",
-                    detalle_venta(
-                        nombre_producto,
-                        cantidad_vendida
-                    )
-                    """.trimIndent()
+                    "Venta_id,\"Monto Total\",Fecha,\"Metodo de pago\",detalle_venta(nombre_producto,cantidad_vendida)"
                 )
             ) {
                 filter {

@@ -78,28 +78,9 @@ fun EstadisticasHeader() {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Resumen simple de tu negocio",
+                    text = "Aprende de tus ventas y clientes",
                     color = Color.White.copy(alpha = 0.85f),
                     fontSize = 14.sp
-                )
-            }
-            Box {
-                IconButton(onClick = { }) {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = "Notificaciones",
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-                // Punto rojo de notificación
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFEF4444))
-                        .align(Alignment.TopEnd)
-                        .offset(x = (-10).dp, y = 10.dp)
                 )
             }
         }
@@ -482,7 +463,12 @@ fun FilaProductosYPagos(uiState: MojarraUiState) {
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .fillMaxWidth((prod.cantidad / maxCantidadTop.toFloat()).coerceIn(0.08f, 1f))
+                                            .fillMaxWidth(
+                                                (prod.cantidad / maxCantidadTop.toFloat()).coerceIn(
+                                                    0.08f,
+                                                    1f
+                                                )
+                                            )
                                             .fillMaxHeight()
                                             .clip(CircleShape)
                                             .background(prod.color)
