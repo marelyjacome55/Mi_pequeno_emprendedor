@@ -8,24 +8,40 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.mi_pequeno_emprendedor.feature.estadisticas.presentation.components.*
+import com.example.mi_pequeno_emprendedor.feature.estadisticas.presentation.state.MojarraUiState
+import com.example.mi_pequeno_emprendedor.feature.estadisticas.presentation.viewmodel.EstadisticasViewModel
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
 import kotlinx.coroutines.launch
 
 @Composable
 fun EstadisticasScreen(
-    alCambiarSeccion: (String) -> Unit
+    alCambiarSeccion: (String) -> Unit,
+    viewModel: EstadisticasViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
 ) {
+    val uiState by viewModel.uiState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        viewModel.cargarEstadisticasMojarra()
+    }
+
     val niveles = listOf("Mojarra", "Beluga", "Tiburón")
     // Controla la página actual (0 = Mojarra, 1 = Beluga, 2 = Tiburón)
     val pagerState = rememberPagerState(pageCount = { niveles.size })
@@ -83,7 +99,10 @@ fun EstadisticasScreen(
                 .systemGestureExclusion()
         ) { pagina ->
             when (pagina) {
-                0 -> VistaEstadisticasMojarra()
+                0 -> VistaEstadisticasMojarra(
+                    uiState = uiState,
+                    onReintentar = { viewModel.cargarEstadisticasMojarra() }
+                )
                 1 -> VistaEstadisticasProximamente(
                     nivel = "Beluga",
                     descripcion = "Aquí verás el análisis de rentabilidad por combos, comparación de ventas por integrante y alertas de margen."
@@ -103,26 +122,75 @@ fun EstadisticasScreen(
 }
 
 @Composable
-private fun VistaEstadisticasMojarra() {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(
-            top = 16.dp,
-            start = 16.dp,
-            end = 16.dp,
-            bottom = 84.dp
-        ),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item { FilaKpisSuperiores() }
-        item { TarjetaDineroSemana() }
-        item { FilaProductosYPagos() }
-        item { FilaHorariosYClientes() }
-        item {
-            BannerConsejoPerfil(
-                perfilTitulo = "Consejo Mojarra:",
-                mensaje = "Revisa lo que más vendes para surtirte mejor."
-            )
+private fun VistaEstadisticasMojarra(
+    uiState: MojarraUiState,
+    onReintentar: () -> Unit
+) {
+    when {
+        uiState.isLoading -> {
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator(color = AzulBarraFuerte)
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Calculando tus estadísticas...",
+                        fontSize = 13.sp,
+                        color = Color.DarkGray
+                    )
+                }
+            }
+        }
+
+        uiState.error != null -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = uiState.error,
+                        fontSize = 14.sp,
+                        color = Color.DarkGray,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    Button(
+                        onClick = onReintentar,
+                        colors = ButtonDefaults.buttonColors(containerColor = AzulBarraFuerte)
+                    ) {
+                        Text("Reintentar", color = Color.White)
+                    }
+                }
+            }
+        }
+
+        else -> {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    top = 16.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = 84.dp
+                ),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                item { FilaKpisSuperiores(uiState) }
+                item { TarjetaDineroSemana(uiState) }
+                item { FilaProductosYPagos(uiState) }
+                item { FilaHorariosYClientes(uiState) }
+                item {
+                    BannerConsejoPerfil(
+                        perfilTitulo = "Consejo Mojarra:",
+                        mensaje = uiState.consejoMensaje
+                    )
+                }
+            }
         }
     }
 }
@@ -150,7 +218,7 @@ private fun VistaEstadisticasProximamente(
                 text = descripcion,
                 fontSize = 14.sp,
                 color = Color.DarkGray,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                textAlign = TextAlign.Center
             )
         }
     }
