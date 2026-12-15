@@ -1,4 +1,3 @@
-
 package com.example.mi_pequeno_emprendedor.feature.beluguia.presentation.components
 
 import androidx.compose.foundation.background
@@ -26,6 +25,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
@@ -38,7 +39,8 @@ fun BeluguiaFloatingButton(
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .padding(16.dp)
+            .navigationBarsPadding() // Respeta la barra de gestos de Android
+            .padding(end = 16.dp, bottom = 84.dp), // 84.dp lo deja flotando justo encima de NavegacionInferior
     ) {
         val density = LocalDensity.current
         val buttonSize = 60.dp
@@ -97,13 +99,18 @@ fun BeluguiaFloatingButton(
                     contentAlignment = Alignment.Center
                 ) {
                     Image(
-                        painter = painterResource(
-                            id = R.drawable.beluguia_icon
-                        ),
-                        contentDescription = "Abrir chat de Beluguía",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit
-                    )
+                    painter = painterResource(id = R.drawable.ic_launcher_foreground), // Tu imagen adjunta
+                    contentDescription = "Abrir chat de Beluguía",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer(
+                            // Este zoom de 1.25x saca las 4 esquinas blancas fuera del círculo
+                            // manteniendo centrada a la beluga y las chispas.
+                            scaleX = 1.25f,
+                            scaleY = 1.25f
+                        )
+                )
                 }
             }
         }

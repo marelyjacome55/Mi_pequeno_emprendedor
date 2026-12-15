@@ -27,9 +27,14 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mi_pequeno_emprendedor.feature.estadisticas.presentation.state.MojarraUiState
+import java.text.NumberFormat
+import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 // Paleta de colores extraída de la maqueta
 val AzulCabecera = Color(0xFF0A66C2)
@@ -41,6 +46,13 @@ val AmarilloSol = Color(0xFFFBBF24)
 val MoradoPastel = Color(0xFFA78BFA)
 val FondoTarjeta = Color.White
 val FondoPantalla = Color(0xFFF4F7FB)
+
+private fun formatearMonedaEntera(valor: Double): String {
+    val formatter = NumberFormat.getNumberInstance(Locale.US).apply {
+        maximumFractionDigits = 0
+    }
+    return "$${formatter.format(valor.roundToInt())}"
+}
 
 @Composable
 fun EstadisticasHeader() {
@@ -66,28 +78,9 @@ fun EstadisticasHeader() {
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Resumen simple de tu negocio",
+                    text = "Aprende de tus ventas y clientes",
                     color = Color.White.copy(alpha = 0.85f),
                     fontSize = 14.sp
-                )
-            }
-            Box {
-                IconButton(onClick = { }) {
-                    Icon(
-                        imageVector = Icons.Default.Notifications,
-                        contentDescription = "Notificaciones",
-                        tint = Color.White,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-                // Punto rojo de notificación
-                Box(
-                    modifier = Modifier
-                        .size(10.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFFEF4444))
-                        .align(Alignment.TopEnd)
-                        .offset(x = (-10).dp, y = 10.dp)
                 )
             }
         }
@@ -95,7 +88,13 @@ fun EstadisticasHeader() {
 }
 
 @Composable
-fun FilaKpisSuperiores() {
+fun FilaKpisSuperiores(uiState: MojarraUiState) {
+    val esPositivo = uiState.porcentajeVsAyer >= 0
+    val badgeColorFondo = if (esPositivo) VerdeMenta.copy(alpha = 0.12f) else CoralSuave.copy(alpha = 0.15f)
+    val badgeColorTexto = if (esPositivo) Color(0xFF059669) else Color(0xFFE11D48)
+    val flecha = if (esPositivo) "↑" else "↓"
+    val porcentajeMetaEntero = (uiState.porcentajeMeta * 100).roundToInt()
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -127,15 +126,21 @@ fun FilaKpisSuperiores() {
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Ingresos hoy", fontSize = 12.sp, color = Color.DarkGray, fontWeight = FontWeight.Medium)
-                    Text("$1,450", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = AzulBarraFuerte)
+                    Text(
+                        text = formatearMonedaEntera(uiState.ingresosHoy),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AzulBarraFuerte,
+                        maxLines = 1
+                    )
                 }
                 Surface(
-                    color = VerdeMenta.copy(alpha = 0.12f),
+                    color = badgeColorFondo,
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(
-                        text = "↑ 12% vs ayer",
-                        color = Color(0xFF059669),
+                        text = "$flecha ${abs(uiState.porcentajeVsAyer)}% vs ayer",
+                        color = badgeColorTexto,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
@@ -171,11 +176,17 @@ fun FilaKpisSuperiores() {
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Meta diaria", fontSize = 12.sp, color = Color.DarkGray, fontWeight = FontWeight.Medium)
-                    Text("$1,800", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = AzulBarraFuerte)
+                    Text(
+                        text = formatearMonedaEntera(uiState.metaDiaria),
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AzulBarraFuerte,
+                        maxLines = 1
+                    )
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
                     LinearProgressIndicator(
-                        progress = { 0.81f },
+                        progress = { uiState.porcentajeMeta.coerceIn(0f, 1f) },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(8.dp)
@@ -184,7 +195,7 @@ fun FilaKpisSuperiores() {
                         trackColor = Color(0xFFE2E8F0)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    Text("81% de tu meta", fontSize = 10.sp, color = Color.Gray)
+                    Text("$porcentajeMetaEntero% de tu meta", fontSize = 10.sp, color = Color.Gray)
                 }
             }
         }
@@ -216,7 +227,14 @@ fun FilaKpisSuperiores() {
                 }
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text("Producto top", fontSize = 12.sp, color = Color.DarkGray, fontWeight = FontWeight.Medium)
-                    Text("Sabritas", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = AzulBarraFuerte)
+                    Text(
+                        text = uiState.productoTopNombre,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = AzulBarraFuerte,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
@@ -235,7 +253,7 @@ fun FilaKpisSuperiores() {
                     }
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = "28 unidades\nvendidas hoy",
+                        text = "${uiState.productoTopUnidades} unidades\nvendidas",
                         fontSize = 9.sp,
                         lineHeight = 11.sp,
                         color = Color.DarkGray
@@ -247,18 +265,19 @@ fun FilaKpisSuperiores() {
 }
 
 @Composable
-fun TarjetaDineroSemana() {
-    val datosSemana = listOf(
-        Triple("L", 1200f, false),
-        Triple("M", 1450f, false),
-        Triple("M", 1100f, false),
-        Triple("J", 1600f, false),
-        Triple("V", 1800f, true), // El viernes alcanzó la meta (color fuerte)
-        Triple("S", 1300f, false),
-        Triple("D", 1050f, false)
+fun TarjetaDineroSemana(uiState: MojarraUiState) {
+    val maxValor = uiState.maxValorSemana.coerceAtLeast(100f)
+    val metaValor = uiState.metaDiaria.toFloat()
+
+    // Escalones dinámicos para el eje Y alineados con maxValor
+    val pasoY = maxValor / 4f
+    val etiquetasY = listOf(
+        formatearMonedaEntera((pasoY * 4).toDouble()),
+        formatearMonedaEntera((pasoY * 3).toDouble()),
+        formatearMonedaEntera((pasoY * 2).toDouble()),
+        formatearMonedaEntera(pasoY.toDouble()),
+        "$0"
     )
-    val maxValor = 2400f
-    val metaValor = 1800f
 
     Card(
         colors = CardDefaults.cardColors(containerColor = FondoTarjeta),
@@ -292,13 +311,12 @@ fun TarjetaDineroSemana() {
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Área del gráfico con eje Y y línea punteada de meta
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(150.dp)
+                    .height(155.dp)
             ) {
-                // Etiquetas del Eje Y
+                // Etiquetas del Eje Y dinámicas
                 Column(
                     modifier = Modifier
                         .fillMaxHeight()
@@ -306,22 +324,21 @@ fun TarjetaDineroSemana() {
                     verticalArrangement = Arrangement.SpaceBetween,
                     horizontalAlignment = Alignment.End
                 ) {
-                    Text("$2,400", fontSize = 9.sp, color = Color.Gray)
-                    Text("$1,800", fontSize = 9.sp, color = Color.Gray)
-                    Text("$1,200", fontSize = 9.sp, color = Color.Gray)
-                    Text("$600", fontSize = 9.sp, color = Color.Gray)
-                    Text("$0", fontSize = 9.sp, color = Color.Gray)
+                    etiquetasY.forEach { etiqueta ->
+                        Text(etiqueta, fontSize = 9.sp, color = Color.Gray)
+                    }
                 }
 
                 // Contenedor de barras + Línea de Meta
                 Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    // Línea punteada horizontal dibujada en la altura exacta de $1,800 (75% de $2,400)
+                    // Línea punteada horizontal dibujada en la altura exacta de la meta
                     Canvas(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(bottom = 20.dp)
+                            .padding(bottom = 20.dp, top = 14.dp)
                     ) {
-                        val yMeta = size.height * (1f - (metaValor / maxValor))
+                        val fraccionMeta = (metaValor / maxValor).coerceIn(0f, 1f)
+                        val yMeta = size.height * (1f - fraccionMeta)
                         drawLine(
                             color = AzulBarraFuerte,
                             start = Offset(0f, yMeta),
@@ -337,28 +354,39 @@ fun TarjetaDineroSemana() {
                         horizontalArrangement = Arrangement.SpaceEvenly,
                         verticalAlignment = Alignment.Bottom
                     ) {
-                        datosSemana.forEach { (dia, valor, esMeta) ->
-                            val fraccionAltura = (valor / maxValor).coerceIn(0.1f, 1f)
+                        uiState.ventasSemana.forEach { dia ->
+                            val fraccionAltura = if (dia.monto > 0f) {
+                                (dia.monto / maxValor).coerceIn(0.06f, 1f)
+                            } else {
+                                0.03f
+                            }
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 modifier = Modifier.weight(1f)
                             ) {
                                 Text(
-                                    text = "$${valor.toInt()}",
+                                    text = "$${dia.monto.toInt()}",
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = Color.DarkGray
+                                    color = Color.DarkGray,
+                                    maxLines = 1
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Box(
                                     modifier = Modifier
                                         .width(24.dp)
-                                        .fillMaxHeight(fraccionAltura * 0.82f)
+                                        .fillMaxHeight(fraccionAltura * 0.78f)
                                         .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-                                        .background(if (esMeta) AzulBarraFuerte else AzulBarraSuave)
+                                        .background(
+                                            when {
+                                                dia.monto <= 0f -> Color(0xFFE2E8F0)
+                                                dia.alcanzoMeta -> AzulBarraFuerte
+                                                else -> AzulBarraSuave
+                                            }
+                                        )
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
-                                Text(dia, fontSize = 11.sp, color = Color.DarkGray)
+                                Text(dia.etiqueta, fontSize = 11.sp, color = Color.DarkGray)
                             }
                         }
                     }
@@ -369,7 +397,9 @@ fun TarjetaDineroSemana() {
 }
 
 @Composable
-fun FilaProductosYPagos() {
+fun FilaProductosYPagos(uiState: MojarraUiState) {
+    val maxCantidadTop = (uiState.topProductos.maxOfOrNull { it.cantidad } ?: 1).coerceAtLeast(1)
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -394,46 +424,64 @@ fun FilaProductosYPagos() {
                     Text("Top 5 productos más vendidos", fontSize = 10.sp, color = Color.Gray)
                 }
 
-                val productos = listOf(
-                    Triple("Sabritas", 28, AzulBarraFuerte),
-                    Triple("Coca-Cola", 24, CoralSuave),
-                    Triple("Agua Ciel", 18, AzulBarraSuave),
-                    Triple("Galletas Marías", 16, AmarilloSol),
-                    Triple("Gomitas enchiladas", 14, MoradoPastel)
-                )
-
-                productos.forEach { (nombre, cantidad, color) ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                if (uiState.topProductos.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = nombre,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            modifier = Modifier.width(68.dp),
-                            color = Color.DarkGray
+                            text = "Sin ventas registradas",
+                            fontSize = 11.sp,
+                            color = Color.Gray
                         )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(8.dp)
-                                .padding(horizontal = 4.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(cantidad / 28f)
-                                    .fillMaxHeight()
-                                    .clip(CircleShape)
-                                    .background(color)
-                            )
+                    }
+                } else {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        uiState.topProductos.forEach { prod ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = prod.nombre,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.width(68.dp),
+                                    color = Color.DarkGray
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(8.dp)
+                                        .padding(horizontal = 4.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(
+                                                (prod.cantidad / maxCantidadTop.toFloat()).coerceIn(
+                                                    0.08f,
+                                                    1f
+                                                )
+                                            )
+                                            .fillMaxHeight()
+                                            .clip(CircleShape)
+                                            .background(prod.color)
+                                    )
+                                }
+                                Text(
+                                    text = "${prod.cantidad}",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.DarkGray
+                                )
+                            }
                         }
-                        Text(
-                            text = "$cantidad",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.DarkGray
-                        )
                     }
                 }
             }
@@ -459,64 +507,74 @@ fun FilaProductosYPagos() {
                     Text("Formas de pago de tus ventas", fontSize = 10.sp, color = Color.Gray)
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    // Dona dibujada con Canvas nativo
+                if (uiState.pagosDistribucion.isEmpty() || uiState.totalPagosDonut <= 0.0) {
                     Box(
-                        modifier = Modifier.size(82.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val strokeWidth = 18.dp.toPx()
-                            val radius = (size.minDimension - strokeWidth) / 2f
-                            val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
-                            val arcSize = Size(radius * 2f, radius * 2f)
-
-                            // Efectivo 62% (223.2 grados)
-                            drawArc(
-                                color = AzulBarraFuerte,
-                                startAngle = -90f,
-                                sweepAngle = 223.2f,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                            )
-                            // Transferencia 25% (90 grados)
-                            drawArc(
-                                color = CoralSuave,
-                                startAngle = 133.2f,
-                                sweepAngle = 90f,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                            )
-                            // Tarjeta 13% (46.8 grados)
-                            drawArc(
-                                color = VerdeMenta,
-                                startAngle = 223.2f,
-                                sweepAngle = 46.8f,
-                                useCenter = false,
-                                topLeft = topLeft,
-                                size = arcSize,
-                                style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
-                            )
-                        }
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("$1,450", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            Text("hoy", fontSize = 9.sp, color = Color.Gray)
-                        }
+                        Text(
+                            text = "Sin cobros registrados",
+                            fontSize = 11.sp,
+                            color = Color.Gray
+                        )
                     }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        // Dona dibujada dinámicamente con Canvas nativo
+                        Box(
+                            modifier = Modifier.size(82.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val strokeWidth = 18.dp.toPx()
+                                val radius = (size.minDimension - strokeWidth) / 2f
+                                val topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f)
+                                val arcSize = Size(radius * 2f, radius * 2f)
 
-                    // Leyenda lateral
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LeyendaPagoItem(AzulBarraFuerte, "Efectivo", "62%  $899")
-                        LeyendaPagoItem(CoralSuave, "Transferencia", "25%  $363")
-                        LeyendaPagoItem(VerdeMenta, "Tarjeta", "13%  $188")
+                                var startAngle = -90f
+                                uiState.pagosDistribucion.forEach { pago ->
+                                    if (pago.monto > 0.0) {
+                                        val sweep = ((pago.monto / uiState.totalPagosDonut) * 360.0).toFloat()
+                                        drawArc(
+                                            color = pago.color,
+                                            startAngle = startAngle,
+                                            sweepAngle = sweep,
+                                            useCenter = false,
+                                            topLeft = topLeft,
+                                            size = arcSize,
+                                            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt)
+                                        )
+                                        startAngle += sweep
+                                    }
+                                }
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = formatearMonedaEntera(uiState.totalPagosDonut),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1
+                                )
+                                Text(uiState.etiquetaTotalDonut, fontSize = 9.sp, color = Color.Gray)
+                            }
+                        }
+
+                        // Leyenda lateral
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            uiState.pagosDistribucion.forEach { pago ->
+                                LeyendaPagoItem(
+                                    color = pago.color,
+                                    titulo = pago.metodo,
+                                    detalle = "${pago.porcentaje}%  ${formatearMonedaEntera(pago.monto)}"
+                                )
+                            }
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(4.dp))
@@ -544,7 +602,9 @@ private fun LeyendaPagoItem(color: Color, titulo: String, detalle: String) {
 }
 
 @Composable
-fun FilaHorariosYClientes() {
+fun FilaHorariosYClientes(uiState: MojarraUiState) {
+    val maxClientesDia = (uiState.transaccionesPorDia.maxOfOrNull { it.cantidad } ?: 1).coerceAtLeast(1)
+
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -576,9 +636,21 @@ fun FilaHorariosYClientes() {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    ColumnaHorario("25%", 0.45f, AzulBarraSuave, Icons.Outlined.WbTwilight, "Mañana", "$363")
-                    ColumnaHorario("50%", 0.85f, CoralSuave.copy(alpha = 0.7f), Icons.Outlined.WbSunny, "Tarde", "$725")
-                    ColumnaHorario("25%", 0.45f, AzulBarraSuave, Icons.Outlined.NightsStay, "Noche", "$363")
+                    uiState.horarios.forEach { horario ->
+                        val (icono, colorBarra) = when (horario.turno) {
+                            "Mañana" -> Icons.Outlined.WbTwilight to AzulBarraSuave
+                            "Tarde" -> Icons.Outlined.WbSunny to CoralSuave.copy(alpha = 0.75f)
+                            else -> Icons.Outlined.NightsStay to AzulBarraSuave
+                        }
+                        ColumnaHorario(
+                            porcentaje = "${horario.porcentaje}%",
+                            alturaRelativa = horario.alturaRelativa,
+                            color = colorBarra,
+                            icono = icono,
+                            etiqueta = horario.turno,
+                            monto = formatearMonedaEntera(horario.monto)
+                        )
+                    }
                 }
             }
         }
@@ -603,16 +675,6 @@ fun FilaHorariosYClientes() {
                     Text("Total de ventas por día de la semana", fontSize = 10.sp, color = Color.Gray)
                 }
 
-                val clientesDias = listOf(
-                    Triple("L", 22, false),
-                    Triple("M", 28, false),
-                    Triple("M", 18, false),
-                    Triple("J", 25, false),
-                    Triple("V", 32, true),
-                    Triple("S", 24, false),
-                    Triple("D", 20, false)
-                )
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -620,19 +682,30 @@ fun FilaHorariosYClientes() {
                     horizontalArrangement = Arrangement.SpaceEvenly,
                     verticalAlignment = Alignment.Bottom
                 ) {
-                    clientesDias.forEach { (dia, cantidad, esTop) ->
+                    uiState.transaccionesPorDia.forEach { dia ->
+                        val alturaDp = if (dia.cantidad > 0) {
+                            ((dia.cantidad / maxClientesDia.toFloat()) * 68f).coerceAtLeast(6f).dp
+                        } else {
+                            4.dp
+                        }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("$cantidad", fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            Text("${dia.cantidad}", fontSize = 8.sp, fontWeight = FontWeight.Bold)
                             Spacer(modifier = Modifier.height(2.dp))
                             Box(
                                 modifier = Modifier
                                     .width(12.dp)
-                                    .height((cantidad * 2.2).dp)
+                                    .height(alturaDp)
                                     .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                                    .background(if (esTop) AzulBarraFuerte else AzulBarraSuave)
+                                    .background(
+                                        when {
+                                            dia.cantidad == 0 -> Color(0xFFE2E8F0)
+                                            dia.esTop -> AzulBarraFuerte
+                                            else -> AzulBarraSuave
+                                        }
+                                    )
                             )
                             Spacer(modifier = Modifier.height(4.dp))
-                            Text(dia, fontSize = 9.sp, color = Color.DarkGray)
+                            Text(dia.etiqueta, fontSize = 9.sp, color = Color.DarkGray)
                         }
                     }
                 }
@@ -656,7 +729,7 @@ private fun ColumnaHorario(
         Box(
             modifier = Modifier
                 .width(30.dp)
-                .height((55 * alturaRelativa).dp)
+                .height((55 * alturaRelativa.coerceIn(0.12f, 1f)).dp)
                 .clip(RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
                 .background(color)
         )
