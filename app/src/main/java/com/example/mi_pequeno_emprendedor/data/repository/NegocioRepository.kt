@@ -16,14 +16,25 @@ data class NegocioDetalle(
     val punto_venta: Boolean = false
 )
 
-class NegocioRepository(
+interface NegocioRepository {
+    suspend fun obtenerNegocio(): NegocioDetalle?
+    suspend fun actualizarNegocio(
+        nombre: String,
+        descripcion: String,
+        direccion: String,
+        fechaCreacion: String?,
+        puntoVenta: Boolean
+    )
+}
+
+class NegocioRepositoryImpl(
     private val cliente: SupabaseClient = SupabaseConfig.client
-) {
-    suspend fun obtenerNegocio(): NegocioDetalle? =
+) : NegocioRepository {
+    override suspend fun obtenerNegocio(): NegocioDetalle? =
         cliente.postgrest.rpc("mi_negocio_detalle")
             .decodeSingleOrNull<NegocioDetalle>()
 
-    suspend fun actualizarNegocio(
+    override suspend fun actualizarNegocio(
         nombre: String,
         descripcion: String,
         direccion: String,

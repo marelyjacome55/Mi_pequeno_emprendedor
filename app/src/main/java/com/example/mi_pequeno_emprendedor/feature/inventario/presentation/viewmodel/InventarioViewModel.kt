@@ -8,14 +8,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.feature.inventario.data.repository.InventarioRepository
+import com.example.mi_pequeno_emprendedor.feature.inventario.domain.InventarioValidator
 import com.example.mi_pequeno_emprendedor.feature.inventario.domain.model.MovimientoInventario
 import com.example.mi_pequeno_emprendedor.feature.inventario.domain.model.Producto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 class InventarioViewModel(
-    private val repository: InventarioRepository = InventarioRepository()
+    private val repository: InventarioRepository = AppContainer.inventarioRepository
 ) : ViewModel() {
 
     val carpetas = mutableStateListOf<String>()
@@ -120,16 +122,9 @@ class InventarioViewModel(
 
         if (creandoCarpeta) return false
 
-        if (limpio.isBlank() || limpio.length > 80) {
-            errorCarpeta = "Nombre de carpeta inválido."
-            return false
-        }
-
-        if (
-            limpio.equals("Todos los productos", true) ||
-            carpetas.any { it.equals(limpio, true) }
-        ) {
-            errorCarpeta = "Esta carpeta ya existe."
+        val errorValidacion = InventarioValidator.validarCarpeta(limpio, carpetas)
+        if (errorValidacion != null) {
+            errorCarpeta = errorValidacion
             return false
         }
 
@@ -181,19 +176,6 @@ class InventarioViewModel(
         errorMovimiento = null
     }
 
-    private fun precioEntero(valor: Double): Int? {
-        if (
-            !valor.isFinite() ||
-            valor < 0 ||
-            valor > Int.MAX_VALUE.toDouble() ||
-            valor % 1.0 != 0.0
-        ) {
-            return null
-        }
-
-        return valor.toInt()
-    }
-
     suspend fun crearProductoRemoto(
         nombre: String,
         presentacion: String,
@@ -204,24 +186,23 @@ class InventarioViewModel(
     ): Boolean {
         if (guardandoProducto) return false
 
-        val compra = precioEntero(precioCompra)
-        val venta = precioEntero(precioVenta)
+        val compra = InventarioValidator.precioEntero(precioCompra)
+        val venta = InventarioValidator.precioEntero(precioVenta)
 
-        if (
-            nombre.isBlank() ||
-            nombre.trim().length > 150 ||
-            presentacion.isBlank() ||
-            presentacion.trim().length > 150 ||
-            carpeta.isBlank() ||
-            compra == null ||
-            venta == null ||
-            existencias < 0 ||
-            carpetas.none { it.equals(carpeta, true) }
-        ) {
-            errorProducto =
-                "Verifica los datos. Los precios deben ser pesos enteros."
+        val errorValidacion = InventarioValidator.validarNuevoProducto(
+            nombre = nombre,
+            presentacion = presentacion,
+            carpeta = carpeta,
+            compra = compra,
+            venta = venta,
+            existencias = existencias,
+            carpetas = carpetas
+        )
+        if (errorValidacion != null) {
+            errorProducto = errorValidacion
             return false
         }
+        if (compra == null || venta == null) return false
 
         guardandoProducto = true
         errorProducto = null
@@ -266,22 +247,21 @@ class InventarioViewModel(
     ): Boolean {
         if (guardandoProducto) return false
 
-        val compra = precioEntero(precioCompra)
-        val venta = precioEntero(precioVenta)
+        val compra = InventarioValidator.precioEntero(precioCompra)
+        val venta = InventarioValidator.precioEntero(precioVenta)
 
-        if (
-            id <= 0 ||
-            nombre.isBlank() ||
-            nombre.trim().length > 150 ||
-            presentacion.isBlank() ||
-            presentacion.trim().length > 150 ||
-            compra == null ||
-            venta == null
-        ) {
-            errorProducto =
-                "Revisa los datos. Los precios deben ser pesos enteros."
+        val errorValidacion = InventarioValidator.validarEdicionProducto(
+            id = id,
+            nombre = nombre,
+            presentacion = presentacion,
+            compra = compra,
+            venta = venta
+        )
+        if (errorValidacion != null) {
+            errorProducto = errorValidacion
             return false
         }
+        if (compra == null || venta == null) return false
 
         guardandoProducto = true
         errorProducto = null
@@ -322,16 +302,13 @@ class InventarioViewModel(
     ): Boolean {
         if (realizandoMovimiento) return false
 
-        if (
-            id <= 0 ||
-            diferencia == 0 ||
-            motivo !in listOf("entrada", "baja", "ajuste") ||
-            (motivo == "entrada" && diferencia < 0) ||
-            (motivo == "baja" && diferencia > 0) ||
-            (motivo == "ajuste" &&
-                    diferencia != 1 && diferencia != -1)
-        ) {
-            errorMovimiento = "Movimiento inválido."
+        val errorValidacion = InventarioValidator.validarMovimiento(
+            id = id,
+            diferencia = diferencia,
+            motivo = motivo
+        )
+        if (errorValidacion != null) {
+            errorMovimiento = errorValidacion
             return false
         }
 

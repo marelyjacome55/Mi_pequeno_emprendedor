@@ -43,6 +43,10 @@ fun ConfiguracionScreen(
     val viewModel: ConfiguracionViewModel = viewModel()
     val estadoConfig by viewModel.uiState.collectAsState()
 
+    LaunchedEffect(Unit) {
+        viewModel.cargar()
+    }
+
     var mostrarDialogoCerrarSesion by remember {
         mutableStateOf(false)
     }

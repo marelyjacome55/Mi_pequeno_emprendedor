@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.data.repository.NegocioRepository
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
 import com.example.mi_pequeno_emprendedor.ui.onboarding.validarNombreNegocio
@@ -41,7 +42,8 @@ fun InformacionNegocioScreen(
     modifier: Modifier = Modifier,
     alVolver: () -> Unit = {},
     alCambiarSeccion: (String) -> Unit = {},
-    alAbrirNotificaciones: () -> Unit = {}
+    alAbrirNotificaciones: () -> Unit = {},
+    negocioRepository: NegocioRepository = AppContainer.negocioRepository
 ) {
     // Información principal del negocio.
     var nombre by rememberSaveable { mutableStateOf("") }
@@ -62,7 +64,6 @@ fun InformacionNegocioScreen(
     var mostrarConfirmacion by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
-    val negocioRepository = remember { NegocioRepository() }
 
     var cargando by remember { mutableStateOf(true) }
     var errorCarga by remember { mutableStateOf<String?>(null) }

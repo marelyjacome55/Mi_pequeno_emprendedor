@@ -2,6 +2,7 @@ package com.example.mi_pequeno_emprendedor.feature.configuracion.presentation.vi
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.data.configuracion.ConfiguracionRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,17 +18,13 @@ data class ConfiguracionUiState(
 )
 
 class ConfiguracionViewModel(
-    private val repositorio: ConfiguracionRepository = ConfiguracionRepository()
+    private val repositorio: ConfiguracionRepository = AppContainer.configuracionRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ConfiguracionUiState())
     val uiState: StateFlow<ConfiguracionUiState> = _uiState.asStateFlow()
 
-    init {
-        cargar()
-    }
-
-    private fun cargar() {
+    fun cargar() {
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true) }
             val activadas = runCatching {

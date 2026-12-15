@@ -1,7 +1,6 @@
 
 package com.example.mi_pequeno_emprendedor.ui.inicio
 
-import com.example.mi_pequeno_emprendedor.core.supabase.SupabaseConfig
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -36,16 +35,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.data.inicio.ResumenInicioRepository
 import com.example.mi_pequeno_emprendedor.data.inicio.ResumenVentasHoy
 import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.HistorialRepository
 import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.RegistroHistorial
+import com.example.mi_pequeno_emprendedor.feature.historial.presentation.*
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
 
-import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.CancellationException
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 
 import java.text.NumberFormat
 import java.util.Locale
@@ -61,27 +59,18 @@ fun InicioScreen(
     alRealizarVenta: () -> Unit,
     alCambiarSeccion: (String) -> Unit,
     alAbrirInventario: () -> Unit = {},
-    alAbrirHistorial: () -> Unit = {}
+    alAbrirHistorial: () -> Unit = {},
+    historialRepository: HistorialRepository = AppContainer.historialRepository,
+    resumenRepository: ResumenInicioRepository = AppContainer.resumenInicioRepository
 ) {
     val nombreUsuario = remember {
-        SupabaseConfig.client.auth.currentUserOrNull()
-            ?.userMetadata
-            ?.get("nombre")
-            ?.jsonPrimitive
-            ?.contentOrNull
-            ?.trim()
-            ?.takeIf { it.isNotEmpty() }
-            ?: "Usuario"
+        resumenRepository.obtenerNombreUsuario()
     }
     var idUsuario by remember { mutableStateOf<Long?>(null) }
 
     // =====================================
     // ACTIVIDADES RECIENTES
     // =====================================
-
-    val historialRepository = remember {
-        HistorialRepository()
-    }
 
     var actividades by remember {
         mutableStateOf<List<RegistroHistorial>>(emptyList())
@@ -134,10 +123,6 @@ fun InicioScreen(
     // =====================================
     // RESUMEN DE VENTAS DEL DÍA
     // =====================================
-
-    val resumenRepository = remember {
-        ResumenInicioRepository()
-    }
 
     var resumenHoy by remember {
         mutableStateOf<ResumenVentasHoy?>(null)

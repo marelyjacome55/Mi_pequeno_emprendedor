@@ -28,11 +28,37 @@ private data class FilaCarpeta(
     val nombre: String
 )
 
-class InventarioRepository(
-    private val cliente: SupabaseClient = SupabaseConfig.client
-) {
+interface InventarioRepository {
+    suspend fun obtenerProductos(): List<Producto>
+    suspend fun obtenerCarpetas(): List<String>
+    suspend fun crearCarpeta(nombre: String)
+    suspend fun crearProducto(
+        nombre: String,
+        presentacion: String,
+        carpeta: String,
+        precioCompra: Int,
+        precioVenta: Int,
+        existencias: Int
+    )
+    suspend fun editarProducto(
+        id: Int,
+        nombre: String,
+        presentacion: String,
+        precioCompra: Int,
+        precioVenta: Int
+    )
+    suspend fun ajustarStock(
+        id: Int,
+        diferencia: Int,
+        motivo: String
+    )
+}
 
-    suspend fun obtenerProductos(): List<Producto> {
+class InventarioRepositoryImpl(
+    private val cliente: SupabaseClient = SupabaseConfig.client
+) : InventarioRepository {
+
+    override suspend fun obtenerProductos(): List<Producto> {
         val filas = cliente.postgrest
             .rpc("mi_inventario_detallado")
             .decodeList<FilaInventario>()
@@ -56,14 +82,14 @@ class InventarioRepository(
         }
     }
 
-    suspend fun obtenerCarpetas(): List<String> {
+    override suspend fun obtenerCarpetas(): List<String> {
         return cliente.postgrest
             .rpc("mis_carpetas")
             .decodeList<FilaCarpeta>()
             .map { it.nombre }
     }
 
-    suspend fun crearCarpeta(nombre: String) {
+    override suspend fun crearCarpeta(nombre: String) {
         cliente.postgrest.rpc(
             "crear_carpeta",
             buildJsonObject {
@@ -72,7 +98,7 @@ class InventarioRepository(
         )
     }
 
-    suspend fun crearProducto(
+    override suspend fun crearProducto(
         nombre: String,
         presentacion: String,
         carpeta: String,
@@ -94,7 +120,7 @@ class InventarioRepository(
     }
 
     // NUEVO: editar información del producto.
-    suspend fun editarProducto(
+    override suspend fun editarProducto(
         id: Int,
         nombre: String,
         presentacion: String,
@@ -114,7 +140,7 @@ class InventarioRepository(
     }
 
     // NUEVO: entradas, bajas y ajustes.
-    suspend fun ajustarStock(
+    override suspend fun ajustarStock(
         id: Int,
         diferencia: Int,
         motivo: String

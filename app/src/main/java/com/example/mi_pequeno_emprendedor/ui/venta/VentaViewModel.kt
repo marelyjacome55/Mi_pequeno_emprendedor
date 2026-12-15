@@ -2,6 +2,7 @@ package com.example.mi_pequeno_emprendedor.ui.venta
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.data.venta.ItemVenta
 import com.example.mi_pequeno_emprendedor.data.venta.ProductoVenta
 import com.example.mi_pequeno_emprendedor.data.venta.VentaRepository
@@ -23,15 +24,11 @@ data class VentaUiState(
 )
 
 class VentaViewModel(
-    private val repositorio: VentaRepository = VentaRepository()
+    private val repositorio: VentaRepository = AppContainer.ventaRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(VentaUiState())
     val uiState: StateFlow<VentaUiState> = _uiState.asStateFlow()
-
-    init {
-        cargarProductos()
-    }
 
     fun cargarProductos() {
         viewModelScope.launch {

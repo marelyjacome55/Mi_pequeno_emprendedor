@@ -1,6 +1,7 @@
 
 package com.example.mi_pequeno_emprendedor.feature.chat.presentation.screens
 
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.feature.chat.data.ChatRepository
 import com.example.mi_pequeno_emprendedor.feature.inventario.data.repository.InventarioRepository
 import com.example.mi_pequeno_emprendedor.feature.inventario.domain.model.Producto
@@ -138,12 +139,12 @@ fun ChatConversacionScreen(
     alVolver: () -> Unit = {},
     alSalirGrupo: () -> Unit = {},
     fijado: Boolean = false,
-    alCambiarAnclaje: (Boolean) -> Unit = {}
+    alCambiarAnclaje: (Boolean) -> Unit = {},
+    repositorio: ChatRepository = AppContainer.chatRepository,
+    inventarioRepository: InventarioRepository = AppContainer.inventarioRepository
 ) {
     val scope = rememberCoroutineScope()
     val listaEstado = rememberLazyListState()
-    val repositorio = remember { ChatRepository() }
-    val inventarioRepository = remember { InventarioRepository() }
     var productosPersonales by remember {
         mutableStateOf<List<Producto>>(emptyList())
     }

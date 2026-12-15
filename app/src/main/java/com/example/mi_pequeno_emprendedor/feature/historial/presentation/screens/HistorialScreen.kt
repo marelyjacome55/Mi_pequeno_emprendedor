@@ -33,8 +33,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.HistorialRepository
 import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.RegistroHistorial
+import com.example.mi_pequeno_emprendedor.feature.historial.presentation.*
 import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.viewmodel.InventarioViewModel
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
 
@@ -53,7 +55,8 @@ fun HistorialScreen(
     inventarioViewModel: InventarioViewModel,
     alVolver: () -> Unit,
     alAbrirProducto: (Int) -> Unit = {},
-    alCambiarSeccion: (String) -> Unit = {}
+    alCambiarSeccion: (String) -> Unit = {},
+    historialRepository: HistorialRepository = AppContainer.historialRepository
 ) {
     var busqueda by rememberSaveable {
         mutableStateOf("")
@@ -83,18 +86,14 @@ fun HistorialScreen(
         mutableIntStateOf(0)
     }
 
-    val repository = remember {
-        HistorialRepository()
-    }
-
     // Cada vez que se abre esta pantalla,
     // se consulta el historial real de Supabase.
-    LaunchedEffect(repository, recarga) {
+    LaunchedEffect(historialRepository, recarga) {
         cargando = true
         error = null
 
         try {
-            registros = repository.obtenerHistorial()
+            registros = historialRepository.obtenerHistorial()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

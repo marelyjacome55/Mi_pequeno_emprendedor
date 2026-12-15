@@ -10,16 +10,28 @@ import kotlinx.serialization.json.put
 @Serializable
 private data class FilaNegocio(val nombre: String? = null)
 
-class OnboardingRepository(
+interface OnboardingRepository {
+    suspend fun necesitaOnboarding(): Boolean
+    suspend fun completarOnboarding(
+        nombre: String,
+        descripcion: String,
+        direccion: String,
+        fechaCreacion: String?,
+        puntoVenta: Boolean,
+        clasificacion: Int
+    )
+}
+
+class OnboardingRepositoryImpl(
     private val cliente: SupabaseClient = SupabaseConfig.client
-) {
+) : OnboardingRepository {
 
     /** true si el usuario autenticado todavía no tiene negocio. */
-    suspend fun necesitaOnboarding(): Boolean =
+    override suspend fun necesitaOnboarding(): Boolean =
         cliente.postgrest.rpc("mi_negocio")
             .decodeSingleOrNull<FilaNegocio>() == null
 
-    suspend fun completarOnboarding(
+    override suspend fun completarOnboarding(
         nombre: String,
         descripcion: String,
         direccion: String,

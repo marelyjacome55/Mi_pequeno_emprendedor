@@ -52,8 +52,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.HistorialRepository
 import com.example.mi_pequeno_emprendedor.feature.historial.data.repository.RegistroHistorial
+import com.example.mi_pequeno_emprendedor.feature.historial.presentation.*
 import com.example.mi_pequeno_emprendedor.feature.inventario.domain.model.Producto
 import com.example.mi_pequeno_emprendedor.feature.inventario.presentation.viewmodel.InventarioViewModel
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
@@ -92,7 +94,8 @@ fun DetalleProductoScreen(
     productoId: Int,
     inventarioViewModel: InventarioViewModel,
     alVolver: () -> Unit,
-    alCambiarSeccion: (String) -> Unit = {}
+    alCambiarSeccion: (String) -> Unit = {},
+    historialRepository: HistorialRepository = AppContainer.historialRepository
 ) {
 
     val scope = rememberCoroutineScope()
@@ -134,10 +137,6 @@ fun DetalleProductoScreen(
     // ==========================================
     // HISTORIAL REAL DE SUPABASE
     // ==========================================
-
-    val historialRepository = remember {
-        HistorialRepository()
-    }
 
     var movimientos by remember(productoId) {
         mutableStateOf<List<RegistroHistorial>>(emptyList())

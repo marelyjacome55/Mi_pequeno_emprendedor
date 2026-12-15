@@ -11,6 +11,7 @@ import kotlinx.serialization.json.put
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import com.example.mi_pequeno_emprendedor.core.supabase.SupabaseConfig
+import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.postgrest.from
@@ -130,12 +131,52 @@ private data class ActualizarFijadoDto(
     val fijado: Boolean
 )
 
-class ChatRepository {
+interface ChatRepository {
+    suspend fun obtenerUsuarioActualId(): Long
+    suspend fun obtenerMisGrupos(): List<ChatDto>
+    suspend fun obtenerMisChats(): List<ChatDto>
+    suspend fun obtenerMisMembresias(): List<ChatUsuarioDto>
+    suspend fun actualizarFijado(chatId: Long, fijado: Boolean)
+    suspend fun buscarUsuarios(texto: String): List<UsuarioChatDto>
+    suspend fun crearChat(
+        nombre: String,
+        tipo: String,
+        integrantesSeleccionados: List<Long>
+    ): Long
+    suspend fun obtenerMensajes(chatId: Long): List<MensajeDto>
+    suspend fun enviarMensaje(chatId: Long, contenido: String)
+    suspend fun obtenerInventarioCompartido(chatId: Long): MensajeDto?
+    suspend fun guardarInventarioCompartido(chatId: Long, contenido: String)
+    suspend fun obtenerUsuariosDelGrupo(chatId: Long): List<UsuarioChatDto>
+    suspend fun cambiarNombreGrupo(chatId: Long, nuevoNombre: String)
+    suspend fun salirDelGrupo(chatId: Long)
+    suspend fun agregarProductoInventarioCompartido(
+        chatId: Long,
+        productoId: Int,
+        cantidad: Int
+    )
+    suspend fun actualizarExistenciasProductoCompartido(
+        chatId: Long,
+        productoId: Int,
+        cantidadNueva: Int
+    )
+    suspend fun crearPropuestaCombo(
+        chatId: Long,
+        nombre: String,
+        descripcion: String,
+        precioVenta: Int,
+        componentes: Map<Int, Int>
+    ): Long
+    suspend fun votarPropuestaCombo(mensajeId: Long, acepta: Boolean): String
+    suspend fun aprobarPropuestaCombo(mensajeId: Long)
+}
 
-    private val supabase = SupabaseConfig.client
+class ChatRepositoryImpl(
+    private val supabase: SupabaseClient = SupabaseConfig.client
+) : ChatRepository {
 
     // Obtener el ID del usuario que inició sesión.
-    suspend fun obtenerUsuarioActualId(): Long {
+    override suspend fun obtenerUsuarioActualId(): Long {
         val usuarioAuthId = supabase.auth.currentUserOrNull()?.id
             ?: throw IllegalStateException("No hay una sesión iniciada.")
 
@@ -151,7 +192,7 @@ class ChatRepository {
         return registro.usuarioId
     }
 
-    suspend fun obtenerMisGrupos(): List<ChatDto> {
+    override suspend fun obtenerMisGrupos(): List<ChatDto> {
         val usuarioId = obtenerUsuarioActualId()
 
         val integrantes = supabase
@@ -177,7 +218,7 @@ class ChatRepository {
         }
     }
 
-    suspend fun obtenerMisChats(): List<ChatDto> {
+    override suspend fun obtenerMisChats(): List<ChatDto> {
         val usuarioId = obtenerUsuarioActualId()
 
         val integrantes = supabase
@@ -203,7 +244,7 @@ class ChatRepository {
         }
     }
 
-    suspend fun obtenerMisMembresias(): List<ChatUsuarioDto> {
+    override suspend fun obtenerMisMembresias(): List<ChatUsuarioDto> {
         val usuarioId = obtenerUsuarioActualId()
 
         return supabase
@@ -216,7 +257,7 @@ class ChatRepository {
             .decodeList<ChatUsuarioDto>()
     }
 
-    suspend fun actualizarFijado(
+    override suspend fun actualizarFijado(
         chatId: Long,
         fijado: Boolean
     ) {
@@ -233,7 +274,7 @@ class ChatRepository {
     }
 
 
-    suspend fun buscarUsuarios(texto: String): List<UsuarioChatDto> {
+    override suspend fun buscarUsuarios(texto: String): List<UsuarioChatDto> {
         val usuarioActualId = obtenerUsuarioActualId()
 
         android.util.Log.d("ChatRepository", "Usuario actual ID: $usuarioActualId")
@@ -280,7 +321,7 @@ class ChatRepository {
 
 
 
-    suspend fun crearChat(
+    override suspend fun crearChat(
         nombre: String,
         tipo: String,
         integrantesSeleccionados: List<Long>
@@ -321,7 +362,7 @@ class ChatRepository {
             .decodeAs<Long>()
     }
 
-    suspend fun obtenerMensajes(chatId: Long): List<MensajeDto> {
+    override suspend fun obtenerMensajes(chatId: Long): List<MensajeDto> {
         return supabase
             .from("Mensaje")
             .select {
@@ -333,7 +374,7 @@ class ChatRepository {
             .sortedBy { it.fecha.orEmpty() }
     }
 
-    suspend fun enviarMensaje(chatId: Long, contenido: String) {
+    override suspend fun enviarMensaje(chatId: Long, contenido: String) {
         val usuarioId = obtenerUsuarioActualId()
 
         supabase
@@ -347,7 +388,7 @@ class ChatRepository {
             )
     }
 
-    suspend fun obtenerInventarioCompartido(chatId: Long): MensajeDto? {
+    override suspend fun obtenerInventarioCompartido(chatId: Long): MensajeDto? {
         val registros = supabase
             .from("Mensaje")
             .select {
@@ -363,7 +404,7 @@ class ChatRepository {
         }
     }
 
-    suspend fun guardarInventarioCompartido(
+    override suspend fun guardarInventarioCompartido(
         chatId: Long,
         contenido: String
     ) {
@@ -395,7 +436,7 @@ class ChatRepository {
         }
     }
 
-    suspend fun obtenerUsuariosDelGrupo(chatId: Long): List<UsuarioChatDto> {
+    override suspend fun obtenerUsuariosDelGrupo(chatId: Long): List<UsuarioChatDto> {
         val integrantes = supabase
             .from("Chat_Usuario")
             .select {
@@ -417,7 +458,7 @@ class ChatRepository {
         return usuarios.filter { it.usuarioId in ids }
     }
 
-    suspend fun cambiarNombreGrupo(chatId: Long, nuevoNombre: String) {
+    override suspend fun cambiarNombreGrupo(chatId: Long, nuevoNombre: String) {
         supabase
             .from("Chat")
             .update(ActualizarNombreChatDto(nuevoNombre)) {
@@ -427,7 +468,7 @@ class ChatRepository {
             }
     }
 
-    suspend fun salirDelGrupo(chatId: Long) {
+    override suspend fun salirDelGrupo(chatId: Long) {
         val usuarioId = obtenerUsuarioActualId()
 
         supabase
@@ -440,7 +481,7 @@ class ChatRepository {
             }
     }
 
-    suspend fun agregarProductoInventarioCompartido(
+    override suspend fun agregarProductoInventarioCompartido(
         chatId: Long,
         productoId: Int,
         cantidad: Int
@@ -455,7 +496,7 @@ class ChatRepository {
         )
     }
 
-    suspend fun actualizarExistenciasProductoCompartido(
+    override suspend fun actualizarExistenciasProductoCompartido(
         chatId: Long,
         productoId: Int,
         cantidadNueva: Int
@@ -469,7 +510,7 @@ class ChatRepository {
             }
         )
     }
-    suspend fun crearPropuestaCombo(
+    override suspend fun crearPropuestaCombo(
         chatId: Long,
         nombre: String,
         descripcion: String,
@@ -506,7 +547,7 @@ class ChatRepository {
             .decodeAs<Long>()
     }
 
-    suspend fun votarPropuestaCombo(
+    override suspend fun votarPropuestaCombo(
         mensajeId: Long,
         acepta: Boolean
     ): String {
@@ -528,7 +569,7 @@ class ChatRepository {
             )
     }
 
-    suspend fun aprobarPropuestaCombo(mensajeId: Long) {
+    override suspend fun aprobarPropuestaCombo(mensajeId: Long) {
         supabase.postgrest.rpc(
             "aprobar_propuesta_combo",
             buildJsonObject {

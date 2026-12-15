@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.feature.chat.data.ChatRepository
 import com.example.mi_pequeno_emprendedor.feature.chat.data.UsuarioChatDto
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
@@ -72,10 +73,9 @@ fun ColaboracionesScreen(
     alAbrirNotificaciones: () -> Unit = {},
     alCambiarSeccion: (String) -> Unit = {},
     chatsFijadosIniciales: Set<Long> = emptySet(),
-    alCambiarAnclaje: (Long, Boolean) -> Unit = { _, _ -> }
+    alCambiarAnclaje: (Long, Boolean) -> Unit = { _, _ -> },
+    repositorio: ChatRepository = AppContainer.chatRepository
 ) {
-    val repositorio = remember { ChatRepository() }
-
     var pestanaSeleccionada by rememberSaveable {
         mutableStateOf("Chats")
     }

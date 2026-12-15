@@ -44,6 +44,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.data.auth.AuthRepository
 import com.example.mi_pequeno_emprendedor.data.auth.ModoVerificacion
 import com.example.mi_pequeno_emprendedor.ui.theme.AzulBotones
@@ -62,11 +63,11 @@ private const val SEGUNDOS_REENVIO = 120
 fun VerificacionScreen(
     correo: String,
     esLogin: Boolean = false,
-    onVerificado: () -> Unit
+    onVerificado: () -> Unit,
+    repositorio: AuthRepository = AppContainer.authRepository
 ) {
     val modo = if (esLogin) ModoVerificacion.LOGIN else ModoVerificacion.REGISTRO
     val scope = rememberCoroutineScope()
-    val repositorio = remember { AuthRepository() }
 
     var codigo by rememberSaveable { mutableStateOf("") }
     var verificando by remember { mutableStateOf(false) }

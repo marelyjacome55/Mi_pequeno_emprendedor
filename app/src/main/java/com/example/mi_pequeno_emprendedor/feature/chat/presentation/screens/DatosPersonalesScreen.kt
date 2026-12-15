@@ -20,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.data.repository.UsuarioRepository
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
 import kotlinx.coroutines.launch
@@ -41,9 +42,9 @@ fun DatosPersonalesScreen(
     modifier: Modifier = Modifier,
     alVolver: () -> Unit = {},
     alCambiarSeccion: (String) -> Unit = {},
-    alAbrirNotificaciones: () -> Unit = {}
+    alAbrirNotificaciones: () -> Unit = {},
+    repositorio: UsuarioRepository = AppContainer.usuarioRepository
 ) {
-    val repositorio = remember { UsuarioRepository() }
     val scope = rememberCoroutineScope()
 
     // Información que se muestra en pantalla.

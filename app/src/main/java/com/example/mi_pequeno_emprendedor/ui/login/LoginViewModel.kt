@@ -2,6 +2,7 @@ package com.example.mi_pequeno_emprendedor.ui.login
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.data.auth.AuthRepository
 import com.example.mi_pequeno_emprendedor.data.auth.CorreoNoConfirmadoException
 import com.example.mi_pequeno_emprendedor.data.auth.ResultadoInicioSesion
@@ -26,7 +27,7 @@ data class LoginUiState(
 )
 
 class LoginViewModel(
-    private val repositorio: AuthRepository = AuthRepository()
+    private val repositorio: AuthRepository = AppContainer.authRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LoginUiState())

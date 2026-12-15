@@ -89,6 +89,10 @@ import java.util.Locale
 fun VentaScreen(onCerrar: () -> Unit = {}, viewModel: VentaViewModel = viewModel()) {
     val db by viewModel.uiState.collectAsState()
     val contexto = LocalContext.current
+
+    LaunchedEffect(Unit) {
+        viewModel.cargarProductos()
+    }
     var textoBusqueda by rememberSaveable { mutableStateOf("") }
     var filtro by rememberSaveable { mutableStateOf("") }
     var mostrarBusqueda by rememberSaveable { mutableStateOf(false) }

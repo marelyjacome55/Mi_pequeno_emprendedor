@@ -35,11 +35,22 @@ private data class FilaProducto(
     val detalle: String? = null
 )
 
-class VentaRepository(
-    private val cliente: SupabaseClient = SupabaseConfig.client
-) {
+interface VentaRepository {
+    suspend fun obtenerProductos(): List<ProductoVenta>
+    suspend fun obtenerNombreNegocio(): String?
+    suspend fun registrarVenta(
+        items: List<ItemVenta>,
+        metodo: String,
+        efectivoCentavos: Int,
+        cambioCentavos: Int
+    )
+}
 
-    suspend fun obtenerProductos(): List<ProductoVenta> =
+class VentaRepositoryImpl(
+    private val cliente: SupabaseClient = SupabaseConfig.client
+) : VentaRepository {
+
+    override suspend fun obtenerProductos(): List<ProductoVenta> =
         cliente.postgrest.rpc("mis_productos")
             .decodeList<FilaProducto>()
             .map { fila ->
@@ -52,12 +63,12 @@ class VentaRepository(
                 )
             }
 
-    suspend fun obtenerNombreNegocio(): String? =
+    override suspend fun obtenerNombreNegocio(): String? =
         cliente.postgrest.rpc("mi_negocio")
             .decodeSingleOrNull<FilaNegocio>()
             ?.nombre
 
-    suspend fun registrarVenta(
+    override suspend fun registrarVenta(
         items: List<ItemVenta>,
         metodo: String,
         efectivoCentavos: Int,

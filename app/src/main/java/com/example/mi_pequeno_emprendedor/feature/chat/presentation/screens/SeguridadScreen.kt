@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.data.auth.AuthRepository
 import com.example.mi_pequeno_emprendedor.data.configuracion.ConfiguracionRepository
 import com.example.mi_pequeno_emprendedor.ui.components.NavegacionInferior
@@ -42,11 +43,11 @@ fun SeguridadScreen(
     modifier: Modifier = Modifier,
     alVolver: () -> Unit = {},
     alCambiarSeccion: (String) -> Unit = {},
-    alAbrirNotificaciones: () -> Unit = {}
+    alAbrirNotificaciones: () -> Unit = {},
+    configuracionRepository: ConfiguracionRepository = AppContainer.configuracionRepository,
+    authRepository: AuthRepository = AppContainer.authRepository
 ) {
     val scope = rememberCoroutineScope()
-    val configuracionRepository = remember { ConfiguracionRepository() }
-    val authRepository = remember { AuthRepository() }
 
     var dobleFactor by remember { mutableStateOf(true) }
     var cargando2fa by remember { mutableStateOf(true) }

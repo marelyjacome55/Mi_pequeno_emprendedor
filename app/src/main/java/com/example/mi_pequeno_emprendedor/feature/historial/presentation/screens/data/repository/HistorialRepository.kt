@@ -16,83 +16,16 @@ data class RegistroHistorial(
     val valor_anterior: String? = null,
     val valor_nuevo: String? = null,
     val motivo: String? = null
-) {
-    val esStock: Boolean
-        get() = tipo_cambio == "stock"
+)
 
-    val esEntrada: Boolean
-        get() = esStock && motivo == "entrada"
-
-    val esBaja: Boolean
-        get() = esStock && motivo == "baja"
-
-    val esAjuste: Boolean
-        get() = esStock && !esEntrada && !esBaja
-
-    val esCreacion: Boolean
-        get() = tipo_cambio == "creacion"
-
-    val esEdicion: Boolean
-        get() = !esStock && !esCreacion
-
-    val titulo: String
-        get() = when {
-            esEntrada -> "Entrada de mercancía"
-            esBaja -> "Baja de mercancía"
-            esAjuste -> "Ajuste de inventario"
-            esCreacion -> "Producto registrado"
-            tipo_cambio == "precio_venta" ->
-                "Cambio de precio de venta"
-            tipo_cambio == "precio_compra" ->
-                "Cambio de precio de compra"
-            tipo_cambio == "nombre" ->
-                "Cambio de nombre"
-            tipo_cambio == "cantidad" ->
-                "Cambio de presentación"
-            tipo_cambio == "edicion" ->
-                "Edición de producto"
-            else -> "Modificación de producto"
-        }
-
-    val descripcionValores: String
-        get() {
-            val anterior = valor_anterior ?: "Sin dato"
-            val nuevo = valor_nuevo ?: "Sin dato"
-
-            return when {
-                esCreacion ->
-                    "Existencias iniciales: $nuevo"
-
-                esStock ->
-                    "$anterior → $nuevo unidades"
-
-                tipo_cambio == "precio_venta" ||
-                        tipo_cambio == "precio_compra" ->
-                    "$$anterior → $$nuevo"
-
-                else ->
-                    "$anterior → $nuevo"
-            }
-        }
-
-    val diferenciaStock: Int?
-        get() {
-            if (!esStock) return null
-
-            val anterior = valor_anterior?.toIntOrNull()
-                ?: return null
-
-            val nuevo = valor_nuevo?.toIntOrNull()
-                ?: return null
-
-            return nuevo - anterior
-        }
+interface HistorialRepository {
+    suspend fun obtenerHistorial(): List<RegistroHistorial>
 }
 
-class HistorialRepository(
+class HistorialRepositoryImpl(
     private val cliente: SupabaseClient = SupabaseConfig.client
-) {
-    suspend fun obtenerHistorial(): List<RegistroHistorial> {
+) : HistorialRepository {
+    override suspend fun obtenerHistorial(): List<RegistroHistorial> {
         return cliente.postgrest
             .rpc("mi_historial_producto")
             .decodeList<RegistroHistorial>()

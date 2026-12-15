@@ -2,6 +2,7 @@ package com.example.mi_pequeno_emprendedor.feature.notificaciones.presentation.v
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.data.notificaciones.Notificacion
 import com.example.mi_pequeno_emprendedor.data.notificaciones.NotificacionesRepository
 import kotlinx.coroutines.CancellationException
@@ -18,15 +19,11 @@ data class NotificacionesUiState(
 )
 
 class NotificacionesViewModel(
-    private val repositorio: NotificacionesRepository = NotificacionesRepository()
+    private val repositorio: NotificacionesRepository = AppContainer.notificacionesRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(NotificacionesUiState())
     val uiState: StateFlow<NotificacionesUiState> = _uiState.asStateFlow()
-
-    init {
-        cargar()
-    }
 
     fun cargar() {
         viewModelScope.launch {

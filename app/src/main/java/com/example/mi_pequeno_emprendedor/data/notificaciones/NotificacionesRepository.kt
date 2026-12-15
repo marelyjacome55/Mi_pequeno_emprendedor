@@ -15,10 +15,14 @@ data class Notificacion(
     val origen_nombre: String? = null
 )
 
-class NotificacionesRepository(
+interface NotificacionesRepository {
+    suspend fun obtenerNotificaciones(): List<Notificacion>
+}
+
+class NotificacionesRepositoryImpl(
     private val cliente: SupabaseClient = SupabaseConfig.client
-) {
-    suspend fun obtenerNotificaciones(): List<Notificacion> =
+) : NotificacionesRepository {
+    override suspend fun obtenerNotificaciones(): List<Notificacion> =
         cliente.postgrest.rpc("mis_notificaciones")
             .decodeList<Notificacion>()
 }

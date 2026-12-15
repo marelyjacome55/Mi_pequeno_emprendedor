@@ -9,9 +9,20 @@ import io.github.jan.supabase.postgrest.query.Columns
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-class UsuarioRepository(
+interface UsuarioRepository {
+    suspend fun obtenerPerfilActual(): Usuario?
+    suspend fun nicknameDisponible(nickname: String): Boolean
+    suspend fun guardarDatosPersonales(
+        nombre: String,
+        apellidos: String,
+        nickname: String,
+        fechaNacimiento: String?
+    )
+}
+
+class UsuarioRepositoryImpl(
     private val cliente: SupabaseClient = SupabaseConfig.client
-) {
+) : UsuarioRepository {
 
     /**
      * Obtiene el ID del usuario autenticado en Supabase Auth.
@@ -27,7 +38,7 @@ class UsuarioRepository(
      * Busca el registro de Usuario relacionado con la sesión actual.
      * La relación se resuelve mediante auth_user_id.
      */
-    suspend fun obtenerPerfilActual(): Usuario? {
+    override suspend fun obtenerPerfilActual(): Usuario? {
         val authId = obtenerAuthUserId()
 
         return cliente
@@ -44,7 +55,7 @@ class UsuarioRepository(
      * Comprueba si un nickname está disponible.
      * No considera como ocupado el nickname del propio usuario.
      */
-    suspend fun nicknameDisponible(
+    override suspend fun nicknameDisponible(
         nickname: String
     ): Boolean {
         val nicknameLimpio = nickname.trim()
@@ -73,7 +84,7 @@ class UsuarioRepository(
      * Guarda los datos personales del usuario actual.
      * Si todavía no existe su registro, lo crea.
      */
-    suspend fun guardarDatosPersonales(
+    override suspend fun guardarDatosPersonales(
         nombre: String,
         apellidos: String,
         nickname: String,

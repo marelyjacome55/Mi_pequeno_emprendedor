@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.data.auth.AuthRepository
 import com.example.mi_pequeno_emprendedor.data.onboarding.OnboardingRepository
 import com.example.mi_pequeno_emprendedor.feature.beluguia.presentation.components.BeluguiaFloatingButton
@@ -58,8 +59,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             Mi_pequeno_emprendedorTheme {
 
-                val repositorioAuth = remember { AuthRepository() }
-                val onboardingRepo = remember { OnboardingRepository() }
+                val repositorioAuth: AuthRepository = AppContainer.authRepository
+                val onboardingRepo: OnboardingRepository = AppContainer.onboardingRepository
                 val scope = rememberCoroutineScope()
 
                 // =====================================

@@ -31,12 +31,42 @@ sealed interface ResultadoInicioSesion {
     data class CodigoEnviado(val correo: String) : ResultadoInicioSesion
 }
 
-class AuthRepository(
+interface AuthRepository {
+    suspend fun registrar(
+        correo: String,
+        contrasena: String,
+        nombre: String,
+        apellido: String,
+        nickname: String,
+        fechaNacimiento: String
+    ): Boolean
+
+    suspend fun nicknameDisponible(nickname: String): Boolean
+    suspend fun iniciarSesion(nickname: String, contrasena: String)
+    suspend fun iniciarSesionConCodigo(nickname: String, contrasena: String): ResultadoInicioSesion
+    suspend fun cambiarContrasena(actual: String, nueva: String)
+    suspend fun verificarCorreo(
+        correo: String,
+        codigo: String,
+        modo: ModoVerificacion = ModoVerificacion.REGISTRO
+    ): Boolean
+    suspend fun reenviarCodigo(
+        correo: String,
+        modo: ModoVerificacion = ModoVerificacion.REGISTRO
+    )
+    fun haySesionActiva(): Boolean
+    suspend fun cerrarSesion()
+    suspend fun cerrarSesionLocal()
+    fun tokenActual(): String?
+    suspend fun cerrarSesionServidor(accessToken: String)
+}
+
+class AuthRepositoryImpl(
     private val cliente: SupabaseClient = SupabaseConfig.client
-) {
+) : AuthRepository {
 
     /** Registra una cuenta y devuelve true si se creó una sesión inmediatamente. */
-    suspend fun registrar(
+    override suspend fun registrar(
         correo: String,
         contrasena: String,
         nombre: String,
@@ -58,10 +88,10 @@ class AuthRepository(
         return cliente.auth.currentSessionOrNull() != null
     }
 
-    suspend fun nicknameDisponible(nickname: String): Boolean =
+    override suspend fun nicknameDisponible(nickname: String): Boolean =
         emailPorNickname(nickname) == null
 
-    suspend fun iniciarSesion(nickname: String, contrasena: String) {
+    override suspend fun iniciarSesion(nickname: String, contrasena: String) {
         val correo = emailPorNickname(nickname)
             ?: throw IllegalArgumentException(
                 "Nickname o contraseña incorrectos"
@@ -81,7 +111,7 @@ class AuthRepository(
     }
 
     /** Valida nickname/contraseña y, según la preferencia 2FA, envía el código o inicia sesión. */
-    suspend fun iniciarSesionConCodigo(
+    override suspend fun iniciarSesionConCodigo(
         nickname: String,
         contrasena: String
     ): ResultadoInicioSesion {
@@ -124,7 +154,7 @@ class AuthRepository(
         return ResultadoInicioSesion.CodigoEnviado(correo)
     }
 
-    suspend fun cambiarContrasena(actual: String, nueva: String) {
+    override suspend fun cambiarContrasena(actual: String, nueva: String) {
         val correo = cliente.auth.currentUserOrNull()?.email
             ?: throw IllegalStateException("No hay una sesión activa")
 
@@ -138,10 +168,10 @@ class AuthRepository(
         }
     }
 
-    suspend fun verificarCorreo(
+    override suspend fun verificarCorreo(
         correo: String,
         codigo: String,
-        modo: ModoVerificacion = ModoVerificacion.REGISTRO
+        modo: ModoVerificacion
     ): Boolean {
         val tipo = if (modo == ModoVerificacion.LOGIN) {
             OtpType.Email.MAGIC_LINK
@@ -155,9 +185,9 @@ class AuthRepository(
         ) is OtpVerifyResult.Authenticated
     }
 
-    suspend fun reenviarCodigo(
+    override suspend fun reenviarCodigo(
         correo: String,
-        modo: ModoVerificacion = ModoVerificacion.REGISTRO
+        modo: ModoVerificacion
     ) {
         if (modo == ModoVerificacion.LOGIN) {
             // El endpoint de resend no admite "magiclink"; se pide un OTP nuevo.
@@ -171,12 +201,12 @@ class AuthRepository(
     }
 
     /** Comprueba si Supabase tiene una sesión activa. */
-    fun haySesionActiva(): Boolean {
+    override fun haySesionActiva(): Boolean {
         return cliente.auth.currentSessionOrNull() != null
     }
 
     /** Cierra la sesión actual, limpiando la sesión local aunque falle la red. */
-    suspend fun cerrarSesion() {
+    override suspend fun cerrarSesion() {
         try {
             cliente.auth.signOut()
         } finally {
@@ -185,15 +215,15 @@ class AuthRepository(
     }
 
     /** Limpia la sesión del dispositivo sin esperar al servidor. */
-    suspend fun cerrarSesionLocal() {
+    override suspend fun cerrarSesionLocal() {
         cliente.auth.clearSession()
     }
 
     /** Token de acceso actual, para cerrar la sesión en el servidor en segundo plano. */
-    fun tokenActual(): String? = cliente.auth.currentSessionOrNull()?.accessToken
+    override fun tokenActual(): String? = cliente.auth.currentSessionOrNull()?.accessToken
 
     /** Revoca la sesión en Supabase sin bloquear la navegación. */
-    suspend fun cerrarSesionServidor(accessToken: String) {
+    override suspend fun cerrarSesionServidor(accessToken: String) {
         withContext(Dispatchers.IO) {
             runCatching {
                 val conexion = URL(

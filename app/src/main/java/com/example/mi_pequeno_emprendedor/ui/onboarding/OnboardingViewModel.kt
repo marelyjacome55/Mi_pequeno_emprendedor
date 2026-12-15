@@ -2,6 +2,7 @@ package com.example.mi_pequeno_emprendedor.ui.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.mi_pequeno_emprendedor.core.di.AppContainer
 import com.example.mi_pequeno_emprendedor.data.onboarding.OnboardingRepository
 import com.example.mi_pequeno_emprendedor.ui.registro.fechaAIso
 import kotlinx.coroutines.CancellationException
@@ -30,7 +31,7 @@ data class OnboardingUiState(
 }
 
 class OnboardingViewModel(
-    private val repositorio: OnboardingRepository = OnboardingRepository()
+    private val repositorio: OnboardingRepository = AppContainer.onboardingRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(OnboardingUiState())
